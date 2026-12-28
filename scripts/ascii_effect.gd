@@ -10,6 +10,9 @@ extends CanvasLayer
 @export_range(-0.25, 0.25, 0.01) var brightness: float = 0.06
 @export_range(0.0, 1.5, 0.05) var saturation: float = 1.0
 
+@export_category("Diagnostics")
+@export var show_source_image: bool = false
+
 @onready var effect: ColorRect = $ColorRect
 
 func _ready() -> void:
@@ -23,3 +26,4 @@ func _ready() -> void:
     shader_material.set_shader_parameter("contrast", contrast)
     shader_material.set_shader_parameter("brightness", brightness)
     shader_material.set_shader_parameter("saturation", saturation)
+    shader_material.set_shader_parameter("show_source_image", show_source_image)

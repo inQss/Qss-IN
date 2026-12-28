@@ -5,6 +5,7 @@ uniform sampler2D screen_texture : hint_screen_texture, filter_nearest;
 uniform sampler2D glyph_atlas : filter_nearest;
 uniform vec2 cell_size = vec2(12.0, 18.0);
 uniform bool colorize = true;
+uniform bool show_source_image = false;
 uniform float contrast = 1.15;
 uniform float brightness = 0.06;
 uniform float saturation = 1.0;
@@ -12,6 +13,14 @@ uniform vec3 background_color : source_color = vec3(0.008, 0.012, 0.018);
 uniform float glyph_softness = 0.08;
 
 void fragment() {
+    // Diagnostic path: display the captured viewport without ASCII processing.
+    // This distinguishes a screen-capture problem from an atlas/glyph problem.
+    vec3 direct_source = texture(screen_texture, SCREEN_UV).rgb;
+    if (show_source_image) {
+        COLOR = vec4(direct_source, 1.0);
+        return;
+    }
+
     vec2 screen_px = SCREEN_UV / SCREEN_PIXEL_SIZE;
     vec2 cell = floor(screen_px / cell_size);
     vec2 cell_center_px = cell * cell_size + cell_size * 0.5;

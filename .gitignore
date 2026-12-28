@@ -1,0 +1,19 @@
+# Godot generated files
+.godot/
+.import/
+.export/
+export.cfg
+export_presets.cfg
+
+# OS/editor files
+.DS_Store
+.AppleDouble
+.LSOverride
+.idea/
+.vscode/
+*.tmp
+*.bak
+
+# Build/export output
+/build/
+/dist/

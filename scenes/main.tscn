@@ -1,0 +1,63 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Script" path="res://scripts/player.gd" id="1_player"]
+[ext_resource type="Script" path="res://scripts/ascii_effect.gd" id="2_ascii"]
+[ext_resource type="Shader" path="res://shaders/ascii_screen.gdshader" id="3_shader"]
+[ext_resource type="Texture2D" path="res://assets/glyph_atlas.svg" id="4_atlas"]
+
+[sub_resource type="Environment" id="Environment_dark"]
+background_mode = 1
+background_color = Color(0.012, 0.016, 0.022, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.34, 0.38, 0.43, 1)
+ambient_light_energy = 0.45
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ascii"]
+shader = ExtResource("3_shader")
+shader_parameter/cell_size = Vector2(9, 14)
+shader_parameter/colorize = true
+shader_parameter/glyph_atlas = ExtResource("4_atlas")
+
+[sub_resource type="BoxMesh" id="FloorMesh"]
+size = Vector3(18, 0.5, 18)
+
+[node name="Main" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_dark")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation = Vector3(-0.9, -0.6, 0.0)
+light_energy = 1.25
+shadow_enabled = true
+
+[node name="Floor" type="MeshInstance3D" parent="."]
+position = Vector3(0, -0.25, 0)
+mesh = SubResource("FloorMesh")
+
+[node name="Player" type="CharacterBody3D" parent="."]
+position = Vector3(0, 1, 4)
+script = ExtResource("1_player")
+
+[node name="Body" type="MeshInstance3D" parent="Player"]
+mesh = CapsuleMesh.new()
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
+shape = CapsuleShape3D.new()
+
+[node name="CameraPivot" type="Node3D" parent="Player"]
+position = Vector3(0, 0.7, 0)
+
+[node name="Camera3D" type="Camera3D" parent="Player/CameraPivot"]
+position = Vector3(0, 2.8, 6.5)
+current = true
+fov = 72.0
+
+[node name="AsciiEffect" type="CanvasLayer" parent="."]
+script = ExtResource("2_ascii")
+
+[node name="ColorRect" type="ColorRect" parent="AsciiEffect"]
+material = SubResource("ShaderMaterial_ascii")
+offset_right = 1280.0
+offset_bottom = 720.0
+mouse_filter = 2

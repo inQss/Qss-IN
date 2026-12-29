@@ -57,6 +57,8 @@ var combo: int = 0
 var combo_window: float = 0.0
 var attack_buffer: float = 0.0
 var strike_damage: float = 24.0
+var relic_owned: bool = false
+var weapon_mode: int = 0
 var lock_target: Node3D
 var yaw: float = 0.0
 var pitch: float = -0.32
@@ -120,6 +122,8 @@ func _physics_process(delta: float) -> void:
     flow_timer = maxf(0.0, flow_timer - delta)
     if flow_timer <= 0.0:
         flow = 0
+    if Input.is_action_just_pressed("weapon_swap") and relic_owned and attack_timer <= 0.0:
+        weapon_mode = 1 - weapon_mode
     if Input.is_action_just_pressed("lock_on"):
         _toggle_lock()
     if is_instance_valid(lock_target):
@@ -182,9 +186,9 @@ func _physics_process(delta: float) -> void:
         _normal_move(direction, input_vector.length(), grounded, delta)
         if Input.is_action_just_pressed("attack") and not suppress_capture_attack:
             attack_buffer = 0.24
-        if attack_buffer > 0.0 and grounded and attack_timer <= 0.0 and recovery_timer <= 0.0 and heal_timer <= 0.0 and stagger_timer <= 0.0 and not guarding and _spend(14.0):
+        if attack_buffer > 0.0 and grounded and attack_timer <= 0.0 and recovery_timer <= 0.0 and heal_timer <= 0.0 and stagger_timer <= 0.0 and not guarding and _spend(10.0 if weapon_mode == 1 else 14.0):
             combo = (combo + 1) % 3 if combo_window > 0.0 else 0
-            strike_damage = [24.0, 29.0, 36.0][combo] + float(flow) * 2.0
+            strike_damage = ([19.0, 23.0, 29.0][combo] if weapon_mode == 1 else [24.0, 29.0, 36.0][combo]) + float(flow) * (4.0 if weapon_mode == 1 else 2.0)
             attack_buffer = 0.0
             attack_timer = ATTACK_DURATION
             attack_hit = false

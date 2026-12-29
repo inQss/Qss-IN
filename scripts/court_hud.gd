@@ -25,7 +25,7 @@ func _ready() -> void:
 
     var heading := _panel(Vector2(24, 22), Vector2(367, 116))
     _label(heading, "Qss:in", Vector2(14, 7), 27, TEXT)
-    _label(heading, "THE STILLWATER COURT", Vector2(15, 43), 15, GOLD)
+    _label(heading, "QSS:IN  /  THE SILENT FORUM", Vector2(15, 43), 15, GOLD)
     objective = _label(heading, "", Vector2(15, 72), 15, MUTED)
     var right := _panel(Vector2(-226, 22), Vector2(202, 282), true)
     clock = _label(right, "00:00.00", Vector2(12, 8), 22, TEXT)
@@ -71,20 +71,25 @@ func refresh(player, court, seconds: float, finished: bool, best: float, message
     var count: int = court.sigil_count()
     if finished:
         objective.text = "COURT COMPLETE  ·  Best " + _time(best)
-    elif court.gate_open:
+    elif court.boss_defeated and not court.north_gate_open:
+        objective.text = "Raise the northern shortcut"
+    elif court.boss_defeated and court.gate_open:
         objective.text = "Return to the arrival marker"
+    elif court.gate_open:
+        objective.text = "Explore the northern forum"
     elif count == 3:
         objective.text = "3 / 3  ·  Open the eastern shortcut"
     else:
         objective.text = "Attune resonances  " + str(count) + " / 3"
     clock.text = _time(seconds)
     status.text = player.motion_name()
-    health_label.text = "HP %d/%d   Mends %d   Flow %d" % [player.health, player.max_health, player.heal_charges, player.flow]
+    health_label.text = "HP %d/%d   Mends %d   Flow %d  %s" % [player.health, player.max_health, player.heal_charges, player.flow, "II" if player.weapon_mode else "I"]
     stamina.max_value = player.max_stamina
     stamina.value = player.stamina
     stamina_label.text = str(int(round(player.stamina))) + " / " + str(int(player.max_stamina))
     prompt.text = court.interaction_at(player.global_position)
     notice.text = message
+    map.north_open = court.north_gate_open
     map.player_position = player.global_position
     map.player_heading = player.facing_yaw
     map.collected = court.collected

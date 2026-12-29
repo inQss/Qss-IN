@@ -1,0 +1,62 @@
+extends SceneTree
+var failures := 0
+func _initialize() -> void: call_deferred("_run")
+func check(ok: bool, label: String) -> void:
+    print(("PASS " if ok else "FAIL ") + label)
+    if not ok: failures += 1
+func frames(n: int) -> void:
+    for i in range(n): await physics_frame
+func _run() -> void:
+    var scene = load("res://scenes/main.tscn").instantiate()
+    root.add_child(scene)
+    current_scene = scene
+    var p = scene.player
+    var c = scene.court
+    p.respawn(Vector3(0,1.76,-23.7))
+    await frames(15)
+    Input.action_press("move_forward")
+    await frames(105)
+    Input.action_release("move_forward")
+    await frames(12)
+    print("High route: ",p.global_position)
+    check(p.global_position.z < -30.0 and p.global_position.y>1.5,"high spine connects sanctuary to forum")
+    p.respawn(Vector3(-14,0.96,-23.4))
+    await frames(15)
+    Input.action_press("move_forward")
+    await frames(95)
+    Input.action_release("move_forward")
+    await frames(15)
+    check(p.global_position.z < -29.0,"lower west route connects regions")
+    p.respawn(c.RELIC)
+    await frames(5)
+    scene._on_interact()
+    check(c.relic_taken and p.relic_owned,"relic collected into inventory")
+    scene.encounters.reset()
+    p.respawn(Vector3(0,1.76,-42))
+    await frames(10)
+    check(scene.encounters.started and scene.encounters.enemies.size()==3,"forum starts encounter")
+    scene.encounters.enemies[0].take_hit(500)
+    scene.encounters.enemies[1].take_hit(500)
+    scene.encounters.boss.take_hit(500)
+    check(c.boss_defeated,"boss unlocks shortcut")
+    p.respawn(Vector3(14,0.96,-27.5))
+    await frames(5)
+    scene._on_interact()
+    await frames(5)
+    check(c.north_gate_open and c.north_gate.collision_layer==0,"north shortcut opens")
+    Input.action_press("move_back")
+    await frames(80)
+    Input.action_release("move_back")
+    await frames(15)
+    check(p.global_position.z > -22.5,"north shortcut traversable")
+    for i in range(3):
+        c.interact(c.SIGIL_POSITIONS[i]+Vector3(0,0.96,0))
+    c.interact(Vector3(14.25,0.96,10.1))
+    p.respawn(c.START)
+    await frames(10)
+    check(scene.finished and scene.best_time > 0.0,"whole world timed route completes")
+    scene.reset_run()
+    await frames(6)
+    check(not c.boss_defeated and not p.relic_owned and not c.north_gate_open,"new run resets world progression")
+    print("WORLD SMOKE: ", failures, " failures")
+    quit(1 if failures else 0)

@@ -10,12 +10,15 @@ var message: String = ""
 var best_time: float = 0.0
 var audio: Node
 var encounters: Node
+var court_route_complete: bool = false
 
 func _ready() -> void:
     encounters = preload("res://scripts/encounters.gd").new()
     add_child(encounters)
     encounters.enemy_defeated.connect(func(title): _announce(title + " defeated"))
-    encounters.victory.connect(func(): _announce("The Hollow Conductor defeated", 6.0))
+    encounters.victory.connect(func():
+        court.boss_defeated = true
+        _announce("The Hollow Conductor defeated · Raise the gallery shortcut", 6.0))
     audio = preload("res://scripts/impact_audio.gd").new()
     add_child(audio)
     player.damaged.connect(func(_amount): audio.cue("hit"))
@@ -26,17 +29,19 @@ func _ready() -> void:
     player.reset_requested.connect(reset_run)
 
 func _process(delta: float) -> void:
-    if Input.is_action_just_pressed("trial") and not encounters.started:
-        encounters.start(player, Vector3(0,0,2))
+    if player.global_position.z < -35.0 and not encounters.started and not court.boss_defeated:
+        encounters.start(player, court.FORUM)
         _announce("The Conductor trial begins")
     if not finished:
         run_time += delta
     message_time = maxf(message_time - delta, 0.0)
     if player.global_position.y < -7.0 or player.dead:
-        encounters.reset()
+        if not court.boss_defeated: encounters.reset()
         player.respawn(court.SANCTUARY if court.checkpoint_active else court.START)
         _announce("Returned to checkpoint")
-    if court.gate_open and not finished and player.global_position.distance_to(court.START) < 2.2:
+    if court.gate_open and player.global_position.distance_to(court.START) < 2.2:
+        court_route_complete = true
+    if court_route_complete and court.boss_defeated and court.north_gate_open and not finished and player.global_position.distance_to(court.START) < 2.2:
         finished = true
         if best_time <= 0.0 or run_time < best_time:
             best_time = run_time
@@ -56,6 +61,8 @@ func _on_interact() -> void:
     var result: String = court.interact(player.global_position)
     if not result.is_empty():
         audio.cue("attune")
+        if result.begins_with("Silver Thread"):
+            player.relic_owned = true
         if result.begins_with("Resonance"):
             player.stamina = player.max_stamina
         _announce(result)
@@ -63,6 +70,9 @@ func _on_interact() -> void:
 func reset_run() -> void:
     encounters.reset()
     court.reset_progress()
+    court_route_complete = false
+    player.relic_owned = false
+    player.weapon_mode = 0
     player.respawn(court.START)
     run_time = 0.0
     finished = false

@@ -16,6 +16,14 @@ var hits: int = 0
 var gate_open: bool = false
 var checkpoint_active: bool = false
 var gate: StaticBody3D
+var north_gate: StaticBody3D
+var north_gate_open: bool = false
+var boss_defeated: bool = false
+var relic_taken: bool = false
+var relic: Node3D
+const RELIC := Vector3(-14,1,-37)
+const NORTH_GATE := Vector3(14,1,-25.5)
+const FORUM := Vector3(0,0.78,-46)
 var gate_tween: Tween
 var floor_mat: StandardMaterial3D
 var stone: StandardMaterial3D
@@ -43,6 +51,7 @@ func _ready() -> void:
     target_mat = _mat(Color(0.71, 0.48, 0.29))
     struck = _mat(Color(0.35, 0.9, 0.76), 0.0, 0.6)
     _build_court()
+    _build_north()
     for i in range(SIGIL_POSITIONS.size()):
         _sigil(SIGIL_POSITIONS[i], i)
     _target(Vector3(-4.3, 0, 0))
@@ -54,7 +63,11 @@ func _build_court() -> void:
     # Continuous exterior enclosure, keeping the camera and player on the map.
     _wall(Vector3(-19.55, 1.5, -2), Vector3(0.9, 3.0, 48))
     _wall(Vector3(19.55, 1.5, -2), Vector3(0.9, 3.0, 48))
-    _wall(Vector3(0, 1.5, -25.55), Vector3(40, 3.0, 0.9))
+    _wall(Vector3(-17.7,1.5,-25.55),Vector3(4.6,3,0.9))
+    _wall(Vector3(-8.8,1.5,-25.55),Vector3(8.8,3,0.9))
+    _wall(Vector3(8.0,1.5,-25.55),Vector3(7.7,3,0.9))
+    _wall(Vector3(18.0,1.5,-25.55),Vector3(4.0,3,0.9))
+    north_gate = _block("NorthShortcut",Vector3(14,1.45,-25.55),Vector3(4.1,2.9,0.65),brass)
     _wall(Vector3(0, 1.5, 21.55), Vector3(40, 3.0, 0.9))
     # Arrival court: main portal and shortcut to east cloister.
     _wall(Vector3(-5.65, 1.65, 12), Vector3(6.7, 3.3, 0.85))
@@ -118,7 +131,58 @@ func _build_court() -> void:
     for i in range(11):
         var x := -25.0 + float(i) * 5.0
         var height := 4.0 + float((i * 7) % 8)
-        _visual_box(self, Vector3(x, height / 2.0, -31.0 - float(i % 3)), Vector3(3.7, height, 3.5), dark)
+        _visual_box(self, Vector3(x, height / 2.0, -70.0 - float(i % 3)), Vector3(3.7, height, 3.5), dark)
+
+func _build_north() -> void:
+    # Original geography: a high spine plus two lower galleries forming a loop.
+    _block("ForumFloor",Vector3(0,-0.3,-45),Vector3(40,0.6,38),floor_mat)
+    _block("SanctuaryBridge",Vector3(0,0.39,-25.5),Vector3(8,0.78,1.5),stone_light)
+    _block("HighSpine",Vector3(0,0.39,-45),Vector3(10,0.78,38),stone_light)
+    _wall(Vector3(-19.55,1.5,-45),Vector3(0.9,3,38))
+    _wall(Vector3(19.55,1.5,-45),Vector3(0.9,3,38))
+    _wall(Vector3(0,1.5,-63.55),Vector3(40,3,0.9))
+    _block("ForumDais",Vector3(0,0.39,-49),Vector3(25,0.78,22),stone_light)
+    # Slope between lower gallery and central raised dais.
+    var rise := atan2(0.78,4.0)
+    for side in [-1.0,1.0]:
+        var ramp := _block("GalleryRamp",Vector3(side*14.5,0.39-0.1*cos(rise),-44),Vector3(sqrt(16+0.78*0.78),0.2,4.5),stone_light)
+        ramp.rotation.z = -side*rise
+        for z in [-30.0,-35.0,-40.0,-55.0,-60.0]:
+            _pillar(Vector3(side*17.6,0,z),4.4,0.8)
+        _lantern(Vector3(side*15.0,0,-34))
+        _lantern(Vector3(side*9.0,0.78,-56))
+        _pillar(Vector3(side*10.0,0.78,-40),4.5,0.85)
+        _pillar(Vector3(side*10.0,0.78,-59),4.5,0.85)
+    _arch(Vector3(0,0.78,-31),6.5,4.2)
+    for i in range(48):
+        var a := TAU*float(i)/48.0
+        var piece := _visual_box(self,Vector3(cos(a)*9.4,0.80,-49+sin(a)*9.4),Vector3(1.0,0.025,0.15),brass)
+        piece.rotation.y = -a-PI/2
+    relic = Node3D.new()
+    add_child(relic)
+    relic.position = RELIC
+    var shard := _visual_box(relic,Vector3.ZERO,Vector3(0.55,0.55,0.55),rune)
+    shard.rotation = Vector3(PI/4,0,PI/4)
+    _visual_box(relic,Vector3(0,-0.9,0),Vector3(1.4,0.15,1.4),brass)
+
+func north_interaction(where: Vector3) -> String:
+    if not relic_taken and where.distance_to(RELIC)<2.4:
+        return "F / Y · Take the Silver Thread"
+    if where.distance_to(NORTH_GATE)<3.0 and not north_gate_open:
+        return "F / Y · Raise the gallery shortcut" if boss_defeated else "The Conductor seals this gate"
+    return ""
+
+func interact_north(where: Vector3) -> String:
+    if not relic_taken and where.distance_to(RELIC)<2.4:
+        relic_taken = true
+        relic.hide()
+        return "Silver Thread acquired"
+    if where.distance_to(NORTH_GATE)<3.0 and boss_defeated and not north_gate_open:
+        north_gate_open = true
+        north_gate.collision_layer = 0
+        north_gate.position.y = 5.0
+        return "Gallery shortcut opened"
+    return ""
 
 func _wall(where: Vector3, size: Vector3) -> void:
     _block("Masonry", where, size, stone)
@@ -213,6 +277,8 @@ func sigil_count() -> int:
     return count
 
 func interaction_at(where: Vector3) -> String:
+    var north := north_interaction(where)
+    if not north.is_empty(): return north
     for i in range(sigils.size()):
         if not collected[i] and where.distance_to(sigils[i].global_position) < 2.25:
             return "F / Y  ·  Attune resonance " + str(i + 1)
@@ -223,6 +289,8 @@ func interaction_at(where: Vector3) -> String:
     return ""
 
 func interact(where: Vector3) -> String:
+    var north := interact_north(where)
+    if not north.is_empty(): return north
     for i in range(sigils.size()):
         if not collected[i] and where.distance_to(sigils[i].global_position) < 2.25:
             collected[i] = true
@@ -266,6 +334,12 @@ func reset_progress() -> void:
         collected[i] = false
         sigils[i].show()
     hits = 0
+    boss_defeated = false
+    north_gate_open = false
+    north_gate.collision_layer = 1
+    north_gate.position.y = 1.45
+    relic_taken = false
+    relic.show()
     checkpoint_active = false
     gate_open = false
     if gate_tween and gate_tween.is_valid():

@@ -167,7 +167,7 @@ func _run() -> void:
     _check(player.global_position.z > 14.5, "Open gate physically permits shortcut")
     player.respawn(court.START)
     await _frames(8)
-    _check(game.finished and game.best_time > 0.0, "Return completes timed run")
+    _check(game.court_route_complete, "Return completes court route")
     game.reset_run()
     await _frames(8)
     _check(court.sigil_count() == 0 and not court.gate_open and not game.finished and player.stamina == player.max_stamina, "Reset restores run state")

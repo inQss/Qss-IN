@@ -1,48 +1,42 @@
-# ASCII Renderer — Technical Demo 0.2
+# ASCII Renderer — v0.6
 
-## Goals
+The renderer converts the live 3D viewport into a character grid while
+leaving the 3D scene, collision, camera and game logic independent.
+The known-good v0.4 version is preserved on
+`fix/ascii-screen-capture-diagnostics-v0.4`.
 
-The renderer converts the live 3D viewport into a character grid while leaving
-movement, collision, lighting, and gameplay in the normal 3D scene.
+## Pipeline
 
-## Current implementation
-
-- A full-screen ColorRect in a CanvasLayer samples the viewport using
-  Godot's hint_screen_texture.
-- The viewport is divided into cells (default: 12 × 18 pixels).
-- One representative color is sampled per cell.
-- Luminance selects one of ten glyphs in assets/glyph_atlas.svg.
-- The sampled cell color is retained for colored ASCII output.
-- Contrast, brightness, saturation, and monochrome/color modes are exposed
-  through the AsciiEffect node.
+- GL Compatibility / full-viewport ColorRect under AsciiEffect CanvasLayer.
+- Explicit BackBufferCopy before the screen texture is sampled.
+- Ten glyphs from the existing 160 x 20 bitmap `assets/glyph_atlas.png`.
+  The old SVG is retained as historical source, not used at runtime.
+- Five samples within each cell reduce aliasing; luminance selects the glyph,
+  while color shading keeps geometry and lights legible.
+- HUD is rendered in a separate higher layer and is not converted into ASCII.
 
 ## Tuning
 
-Select AsciiEffect in scenes/main.tscn and adjust:
+| Property | Default |
+| --- | ---: |
+| Cell width | 8 |
+| Cell height | 12 |
+| Colorize | true |
+| Contrast | 1.05 |
+| Brightness | 0.07 |
+| Saturation | 1.05 |
 
-| Property | Default | Purpose |
-| --- | ---: | --- |
-| Cell Width | 12 | Horizontal glyph size in viewport pixels |
-| Cell Height | 18 | Vertical glyph size in viewport pixels |
-| Colorize | true | Use the sampled scene color |
-| Contrast | 1.15 | Increase separation between dark and bright glyphs |
-| Brightness | 0.06 | Raise or lower the luminance used for glyph selection |
-| Saturation | 1.0 | Adjust the strength of scene colors |
+F1 switches between the raw source and ASCII view. F2 cycles 8 x 12,
+12 x 18, and 6 x 10 glyph cells. The presets change visual granularity, not
+guaranteed GPU performance. H toggles the independent HUD.
+A dark threshold suppresses glyphs for nearly black source pixels.
 
-## Known limitations
+## Verification
 
-- The atlas is a simple ten-glyph SVG atlas; glyph shape and font fallback can
-  vary between platforms.
-- Sampling one color per cell loses small details by design.
-- This change is an initial renderer tuning pass and still requires a local
-  Godot 4.8 run on macOS before it should be considered verified.
-- No depth-aware edge treatment or temporal effects are included yet.
-
-## Verification checklist
-
-1. Open the project in Godot 4.8.
-2. Run the main scene with F5.
-3. Confirm that the arena and player remain visible through the ASCII effect.
-4. Toggle AsciiEffect.visible off to compare the raw 3D scene.
-5. Check that the character grid is legible at 1280 × 720.
-6. Adjust contrast and brightness in the Inspector if the scene is too dark.
+The previous renderer was manually validated on the owner's Mac in v0.4.
+The new shader retains the same capture and glyph texture architecture, but
+the current v0.6 variation has only been checked in headless mode. Shader
+compilation on a real GL driver, lighting appearance, ASCII readability and
+GPU performance need a local graphical run. In case of visual trouble, F1
+allows comparison with the source scene if the shader compiles; the editor's
+AsciiEffect visibility can also be disabled to isolate the effect.

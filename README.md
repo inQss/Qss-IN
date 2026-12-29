@@ -1,51 +1,77 @@
-# Qss:in — ASCII 3D Demo
+# Qss:in — The Stillwater Court (v0.6)
 
-**Project:** Qss:in  
-**Genre direction:** 3D Soulslike  
-**Visual direction:** colored, dense ASCII rendering  
-**Engine:** Godot 4.8 (Apple Silicon development target)
+An original 3D action-game prototype rendered in colored ASCII. The goal is
+deliberate combat with the flowing, precise movement of a dancer.
 
-## Current prototype
+**Engine:** Godot 4.8 Standard · GL Compatibility · no external assets or plugins.
 
-- Small 3D test arena
-- Controllable CharacterBody3D player with a simple visible silhouette
-- Third-person camera with mouse look
-- Accelerated movement, smooth deceleration, sprint, and a temporary jump test
-- Screen-space ASCII shader and ten-glyph SVG atlas
-- Renderer tuning controls for cell size, contrast, brightness, saturation, and color mode
+## Play the first court
+
+1. Open `project.godot` in Godot 4.8 and let it import the assets.
+2. Run the main scene with **F5**. The map and character are built when the game starts.
+3. Explore both cloisters and the raised northern sanctuary. Attune the three
+   glowing resonances with **F** (gamepad Y), open the eastern gate and return
+   to the arrival marker. The timer stops on completion.
+4. Activate the sanctuary marker with F to establish a respawn point.
+5. The three practice targets in the arena react to a cut. Press R to restart
+   the run; session best time is retained until you close the game.
 
 ## Controls
 
-- W, A, S, D — movement
-- Shift — sprint
-- Mouse — rotate view
-- Space — temporary jump test
-- Esc — release mouse capture; click the game window to capture again
+| Action | Keyboard / mouse | Gamepad |
+| --- | --- | --- |
+| Move | WASD | Left stick |
+| Camera | Mouse | Right stick |
+| Sprint | Shift | Left shoulder |
+| Jump | Space | South face button (A / Cross) |
+| Quickstep | Q + direction | East face button (B / Circle) + direction |
+| Backstep | Q without direction | East face button without direction |
+| Pirouette glide | E | Right shoulder |
+| Training cut | Left mouse button | West face button (X / Square) |
+| Interact | F | North face button (Y / Triangle) |
+| Reset run | R | Start |
+| Compare source 3D / ASCII | F1 | — |
+| ASCII cell presets | F2 | — |
+| Toggle HUD | H | — |
+| Release mouse | Esc (click to recapture) | — |
 
-## Open the project
+The gameplay buttons are configured in the project InputMap; physical gamepad
+testing is still pending. On macOS, function keys may require Fn.
 
-1. Install Godot 4.x (standard build; .NET is not required).
-2. Open Godot Project Manager.
-3. Choose Import and select project.godot.
-4. Run with F6 or F5.
+## What's in this milestone
 
-## Development status
+- A hand-designed, interconnected layout: arrival courtyard, central practice
+  ring, western and eastern cloisters, northern sanctuary, rising ramp, and
+  an unlockable shortcut.
+- An articulated procedural character with a mask, mantle, armor, blade and
+  independent visual facing. Gait, leaning, sway, leap poses and pirouette
+  are generated from movement, not played as external animations.
+- Responsive collision-based walking/sprinting, jump, backstep, quickstep,
+  steerable glide, short action buffer, and stamina.
+- A provisional cut and reactive practice targets; no enemy AI, damage,
+  hit-point system, invulnerability frames, inventory, or finished combat yet.
+- Collision-aware orbit camera using a SpringArm3D.
+- The proven PNG glyph atlas and GL Compatibility screen-capture pipeline;
+  improved five-tap cell sampling, adjustable grid presets, raw-3D comparison.
+- A non-ASCII HUD with a minimap, stamina, run timer, objectives and prompts.
 
-This is an early technical scaffold, not a playable combat demo. The current player foundation is a first pass and still requires local verification in Godot 4.8 on macOS. Combat, stamina, dodge, block, lock-on, enemy AI, animation, checkpoints, and world progression have not yet been implemented.
+## Verification
 
-The renderer work in the Technical Demo 0.2 branch is an initial tuning pass.
-It still requires local verification in Godot 4.8 on macOS, especially for
-glyph readability, screen sampling, and color/contrast balance.
+Run the automated checks from the repository root:
 
-See docs/renderer.md for renderer design notes and a local verification checklist.
+```sh
+godot --headless --editor --import --quit
+godot --headless --fixed-fps 60 --script res://tests/court_smoke.gd
+```
 
-## Planned milestones
+The smoke test checks the actual physics scene, inputs, actions, ramp and
+both cloisters, closed/open gate collision, checkpoint, practice hit,
+and timed-run reset. It does not replace a graphical playtest.
 
-1. Stabilize the ASCII renderer and player camera.
-2. Implement stamina, dodge, block, attacks, and lock-on.
-3. Add enemy AI and a first boss encounter.
-4. Build the first connected world area.
+Development baseline v0.5 was verified by the project owner in Godot on macOS.
+The v0.6 package was tested using Godot 4.8 headless. GPU-rendered appearance,
+physical gamepad feel, performance on Apple Silicon, and HTML5 export still
+require hands-on verification.
 
-main is intended to contain stable, locally verified milestones. Larger
-features should be developed on short-lived feature branches and merged after
-local verification.
+See [map and implementation notes](docs/court-v0.6.md) and
+[renderer notes](docs/renderer.md).

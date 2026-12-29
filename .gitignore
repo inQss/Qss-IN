@@ -17,3 +17,6 @@ export_presets.cfg
 # Build/export output
 /build/
 /dist/
+
+# Local recovery copies
+*.backup

@@ -1,0 +1,51 @@
+extends Node3D
+## Connects the world, movement controller, progress, and clean (non-ASCII) HUD.
+@onready var player = $Player
+@onready var court = $Court
+@onready var hud = $HUD
+var run_time: float = 0.0
+var finished: bool = false
+var message_time: float = 0.0
+var message: String = ""
+var best_time: float = 0.0
+
+func _ready() -> void:
+    player.strike.connect(_on_strike)
+    player.interact_requested.connect(_on_interact)
+    player.reset_requested.connect(reset_run)
+
+func _process(delta: float) -> void:
+    if not finished:
+        run_time += delta
+    message_time = maxf(message_time - delta, 0.0)
+    if player.global_position.y < -7.0:
+        player.respawn(court.SANCTUARY if court.checkpoint_active else court.START)
+        _announce("Returned to checkpoint")
+    if court.gate_open and not finished and player.global_position.distance_to(court.START) < 2.2:
+        finished = true
+        if best_time <= 0.0 or run_time < best_time:
+            best_time = run_time
+        _announce("Court completed · R / Start to run again", 8.0)
+    hud.refresh(player, court, run_time, finished, best_time, message if message_time > 0.0 else "")
+
+func _on_strike(origin: Vector3, direction: Vector3) -> void:
+    if court.register_hit(origin, direction):
+        _announce("Training hit · " + str(court.hits), 1.4)
+
+func _on_interact() -> void:
+    var result: String = court.interact(player.global_position)
+    if not result.is_empty():
+        if result.begins_with("Resonance"):
+            player.stamina = player.max_stamina
+        _announce(result)
+
+func reset_run() -> void:
+    court.reset_progress()
+    player.respawn(court.START)
+    run_time = 0.0
+    finished = false
+    _announce("New run")
+
+func _announce(value: String, duration: float = 3.0) -> void:
+    message = value
+    message_time = duration

@@ -1,0 +1,141 @@
+extends CanvasLayer
+const CourtMinimap = preload("res://scripts/court_minimap.gd")
+const TEXT := Color(0.88, 0.92, 0.91)
+const MUTED := Color(0.57, 0.72, 0.72)
+const GOLD := Color(0.93, 0.70, 0.38)
+const TEAL := Color(0.44, 0.91, 0.77)
+var root: Control
+var objective: Label
+var clock: Label
+var status: Label
+var prompt: Label
+var notice: Label
+var stamina: ProgressBar
+var stamina_label: Label
+var map: Control
+var hud_visible: bool = true
+
+func _ready() -> void:
+    layer = 5
+    root = Control.new()
+    add_child(root)
+    root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+    var heading := _panel(Vector2(24, 22), Vector2(367, 116))
+    _label(heading, "Qss:in", Vector2(14, 7), 27, TEXT)
+    _label(heading, "THE STILLWATER COURT", Vector2(15, 43), 15, GOLD)
+    objective = _label(heading, "", Vector2(15, 72), 15, MUTED)
+    var right := _panel(Vector2(-226, 22), Vector2(202, 282), true)
+    clock = _label(right, "00:00.00", Vector2(12, 8), 22, TEXT)
+    map = CourtMinimap.new()
+    right.add_child(map)
+    map.position = Vector2(11, 42)
+    map.size = Vector2(180, 214)
+    _label(right, "◇ Resonance   ● Start", Vector2(12, 258), 12, MUTED)
+
+    var bottom := _panel(Vector2(24, -98), Vector2(306, 74), false, true)
+    status = _label(bottom, "STILL", Vector2(14, 5), 14, TEAL)
+    stamina_label = _label(bottom, "100 / 100", Vector2(216, 5), 14, TEXT)
+    stamina = ProgressBar.new()
+    bottom.add_child(stamina)
+    stamina.position = Vector2(14, 30)
+    stamina.size = Vector2(278, 10)
+    stamina.show_percentage = false
+    stamina.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var bar_bg := StyleBoxFlat.new()
+    bar_bg.bg_color = Color(0.15, 0.24, 0.26)
+    var bar_fill := StyleBoxFlat.new()
+    bar_fill.bg_color = TEAL
+    stamina.add_theme_stylebox_override("background", bar_bg)
+    stamina.add_theme_stylebox_override("fill", bar_fill)
+    _label(bottom, "STAMINA", Vector2(14, 48), 11, MUTED)
+
+    var controls := _panel(Vector2(-258, -113), Vector2(234, 89), true, true)
+    _label(controls, "WASD · Q step · E glide", Vector2(12, 8), 13, TEXT)
+    _label(controls, "Shift sprint · Space jump", Vector2(12, 27), 13, MUTED)
+    _label(controls, "LMB cut · F interact · R reset", Vector2(12, 46), 12, MUTED)
+    _label(controls, "F1 3D · F2 ASCII scale · H HUD", Vector2(12, 65), 11, MUTED)
+
+    prompt = _center_label(-139, 20, TEXT)
+    notice = _center_label(-180, 16, GOLD)
+
+func _unhandled_input(event: InputEvent) -> void:
+    if event.is_action_pressed("toggle_hud") and not event.is_echo():
+        hud_visible = not hud_visible
+        root.visible = hud_visible
+
+func refresh(player, court, seconds: float, finished: bool, best: float, message: String) -> void:
+    var count: int = court.sigil_count()
+    if finished:
+        objective.text = "COURT COMPLETE  ·  Best " + _time(best)
+    elif court.gate_open:
+        objective.text = "Return to the arrival marker"
+    elif count == 3:
+        objective.text = "3 / 3  ·  Open the eastern shortcut"
+    else:
+        objective.text = "Attune resonances  " + str(count) + " / 3"
+    clock.text = _time(seconds)
+    status.text = player.motion_name()
+    stamina.max_value = player.max_stamina
+    stamina.value = player.stamina
+    stamina_label.text = str(int(round(player.stamina))) + " / " + str(int(player.max_stamina))
+    prompt.text = court.interaction_at(player.global_position)
+    notice.text = message
+    map.player_position = player.global_position
+    map.player_heading = player.facing_yaw
+    map.collected = court.collected
+    map.gate_open = court.gate_open
+    map.queue_redraw()
+
+func _time(seconds: float) -> String:
+    var minutes := int(seconds / 60.0)
+    var sec := int(seconds) % 60
+    var centis := int(seconds * 100.0) % 100
+    return "%02d:%02d.%02d" % [minutes, sec, centis]
+
+func _panel(offset: Vector2, dimensions: Vector2, right: bool = false, bottom: bool = false) -> Panel:
+    var panel := Panel.new()
+    root.add_child(panel)
+    var ax := 1.0 if right else 0.0
+    var ay := 1.0 if bottom else 0.0
+    panel.anchor_left = ax
+    panel.anchor_right = ax
+    panel.anchor_top = ay
+    panel.anchor_bottom = ay
+    panel.offset_left = offset.x
+    panel.offset_top = offset.y
+    panel.offset_right = offset.x + dimensions.x
+    panel.offset_bottom = offset.y + dimensions.y
+    panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var style := StyleBoxFlat.new()
+    style.bg_color = Color(0.025, 0.04, 0.055, 0.88)
+    style.border_color = Color(0.29, 0.44, 0.45, 0.72)
+    style.set_border_width_all(1)
+    style.set_corner_radius_all(4)
+    panel.add_theme_stylebox_override("panel", style)
+    return panel
+
+func _label(parent: Control, value: String, where: Vector2, font_size: int, color: Color) -> Label:
+    var label := Label.new()
+    parent.add_child(label)
+    label.position = where
+    label.text = value
+    label.add_theme_font_size_override("font_size", font_size)
+    label.add_theme_color_override("font_color", color)
+    label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    return label
+
+func _center_label(y: float, font_size: int, color: Color) -> Label:
+    var label := _label(root, "", Vector2.ZERO, font_size, color)
+    label.anchor_left = 0
+    label.anchor_right = 1
+    label.anchor_top = 1
+    label.anchor_bottom = 1
+    label.offset_top = y
+    label.offset_bottom = y + 34
+    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.95))
+    label.add_theme_constant_override("shadow_offset_x", 2)
+    label.add_theme_constant_override("shadow_offset_y", 2)
+    return label

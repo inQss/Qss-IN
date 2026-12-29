@@ -8,8 +8,14 @@ var finished: bool = false
 var message_time: float = 0.0
 var message: String = ""
 var best_time: float = 0.0
+var audio: Node
 
 func _ready() -> void:
+    audio = preload("res://scripts/impact_audio.gd").new()
+    add_child(audio)
+    player.damaged.connect(func(_amount): audio.cue("hit"))
+    player.parried.connect(func(): audio.cue("parry"))
+    player.evaded.connect(func(): audio.cue("evade"))
     player.strike.connect(_on_strike)
     player.interact_requested.connect(_on_interact)
     player.reset_requested.connect(reset_run)
@@ -29,12 +35,15 @@ func _process(delta: float) -> void:
     hud.refresh(player, court, run_time, finished, best_time, message if message_time > 0.0 else "")
 
 func _on_strike(origin: Vector3, direction: Vector3) -> void:
+    audio.cue("cut")
     if court.register_hit(origin, direction):
+        audio.cue("hit")
         _announce("Training hit · " + str(court.hits), 1.4)
 
 func _on_interact() -> void:
     var result: String = court.interact(player.global_position)
     if not result.is_empty():
+        audio.cue("attune")
         if result.begins_with("Resonance"):
             player.stamina = player.max_stamina
         _announce(result)

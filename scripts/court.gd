@@ -125,6 +125,14 @@ func _wall(where: Vector3, size: Vector3) -> void:
     _visual_box(self, where + Vector3(0, size.y * 0.5 + 0.065, 0), Vector3(size.x + 0.13, 0.13, size.z + 0.13), stone_light)
     _visual_box(self, where + Vector3(0, -size.y * 0.35, 0), Vector3(size.x + 0.1, 0.13, size.z + 0.1), dark)
 
+    if size.x > 5.0 and size.x < 15.0:
+        var count := int(size.x / 2.0)
+        for i in range(count):
+            var x := -size.x*0.5 + (float(i)+0.5)*size.x/float(count)
+            for side in [-1.0,1.0]:
+                _visual_box(self,where+Vector3(x,0,side*(size.z*0.5+0.07)),Vector3(0.20,size.y*0.82,0.16),stone_light)
+                _visual_box(self,where+Vector3(x,size.y*0.34,side*(size.z*0.5+0.1)),Vector3(0.46,0.12,0.26),brass)
+
 func _pillar(base: Vector3, height: float, width: float) -> void:
     _block("Pillar", base + Vector3(0, height / 2.0, 0), Vector3(width, height, width), stone_light)
     _visual_box(self, base + Vector3(0, 0.13, 0), Vector3(width * 1.35, 0.25, width * 1.35), dark)
@@ -134,6 +142,11 @@ func _arch(base: Vector3, width: float, height: float) -> void:
     for side in [-1.0, 1.0]:
         _pillar(base + Vector3(side * (width * 0.5 + 0.23), 0, 0), height, 0.56)
     _block("Lintel", base + Vector3(0, height - 0.28, 0), Vector3(width + 0.7, 0.56, 1.08), stone_light)
+    for i in range(9):
+        var x := (float(i)/8.0-0.5)*width
+        var y := height - 0.12 + sin(float(i)/8.0*PI)*0.63
+        var wedge := _visual_box(self,base+Vector3(x,y,0),Vector3(width/8.0+0.1,0.32,1.1),stone_light)
+        wedge.rotation.z = cos(float(i)/8.0*PI)*0.35
     _visual_box(self, base + Vector3(0, height - 0.26, 0.59), Vector3(0.57, 0.57, 0.15), brass).rotation.z = PI / 4.0
 
 func _altar(base: Vector3) -> void:

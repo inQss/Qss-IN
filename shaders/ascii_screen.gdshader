@@ -18,8 +18,7 @@ void fragment() {
     vec3 direct_source = texture(screen_texture, SCREEN_UV).rgb;
     if (show_source_image) {
         COLOR = vec4(direct_source, 1.0);
-        return;
-    }
+        } else {
 
     vec2 screen_px = SCREEN_UV / SCREEN_PIXEL_SIZE;
     vec2 cell = floor(screen_px / cell_size);
@@ -42,4 +41,5 @@ void fragment() {
     vec3 graded_color = mix(vec3(gray), source, saturation);
     vec3 ink_color = colorize ? graded_color : vec3(0.88);
     COLOR = vec4(mix(background_color, ink_color, glyph_mask), 1.0);
+    }
 }

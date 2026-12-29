@@ -16,14 +16,15 @@ extends CanvasLayer
 @onready var effect: ColorRect = $ColorRect
 
 func _ready() -> void:
-    var shader_material := effect.material as ShaderMaterial
-    if shader_material == null:
-        push_error("AsciiEffect requires a ShaderMaterial on ColorRect.")
-        return
+	var shader_material := effect.material as ShaderMaterial
+	if shader_material == null:
+		push_error("AsciiEffect requires a ShaderMaterial on ColorRect.")
+		return
 
-    shader_material.set_shader_parameter("cell_size", Vector2(cell_width, cell_height))
-    shader_material.set_shader_parameter("colorize", colorize)
-    shader_material.set_shader_parameter("contrast", contrast)
-    shader_material.set_shader_parameter("brightness", brightness)
-    shader_material.set_shader_parameter("saturation", saturation)
-    shader_material.set_shader_parameter("show_source_image", show_source_image)
+	shader_material.set_shader_parameter("cell_size", Vector2(cell_width, cell_height))
+	shader_material.set_shader_parameter("colorize", colorize)
+	shader_material.set_shader_parameter("contrast", contrast)
+	shader_material.set_shader_parameter("brightness", brightness)
+	shader_material.set_shader_parameter("saturation", saturation)
+	shader_material.set_shader_parameter("show_source_image", show_source_image)
+	shader_material.set_shader_parameter("glyph_atlas", preload("res://assets/glyph_atlas.png"))

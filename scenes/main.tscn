@@ -1,9 +1,8 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene format=3 uid="uid://jpyd4e8pslqi"]
 
-[ext_resource type="Script" path="res://scripts/player.gd" id="1_player"]
-[ext_resource type="Script" path="res://scripts/ascii_effect.gd" id="2_ascii"]
-[ext_resource type="Shader" path="res://shaders/ascii_screen.gdshader" id="3_shader"]
-[ext_resource type="Texture2D" path="res://assets/glyph_atlas.svg" id="4_atlas"]
+[ext_resource type="Script" uid="uid://cwg7jr67q8tsy" path="res://scripts/player.gd" id="1_player"]
+[ext_resource type="Script" uid="uid://bddlvjk2readk" path="res://scripts/ascii_effect.gd" id="2_ascii"]
+[ext_resource type="Shader" uid="uid://ciilj2irwxhvl" path="res://shaders/ascii_screen.gdshader" id="3_shader"]
 
 [sub_resource type="Environment" id="Environment_dark"]
 background_mode = 1
@@ -11,12 +10,6 @@ background_color = Color(0.012, 0.016, 0.022, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.34, 0.38, 0.43, 1)
 ambient_light_energy = 0.45
-
-[sub_resource type="ShaderMaterial" id="ShaderMaterial_ascii"]
-shader = ExtResource("3_shader")
-shader_parameter/cell_size = Vector2(9, 14)
-shader_parameter/colorize = true
-shader_parameter/glyph_atlas = ExtResource("4_atlas")
 
 [sub_resource type="BoxMesh" id="FloorMesh"]
 size = Vector3(18, 0.5, 18)
@@ -30,69 +23,83 @@ metallic = 0.12
 roughness = 0.72
 
 [sub_resource type="CapsuleMesh" id="PlayerBodyMesh"]
+material = SubResource("PlayerBodyMaterial")
 radius = 0.32
 height = 1.65
-material = SubResource("PlayerBodyMaterial")
 
 [sub_resource type="StandardMaterial3D" id="PlayerHeadMaterial"]
 albedo_color = Color(0.78, 0.68, 0.52, 1)
 roughness = 0.85
 
 [sub_resource type="SphereMesh" id="PlayerHeadMesh"]
+material = SubResource("PlayerHeadMaterial")
 radius = 0.23
 height = 0.46
-material = SubResource("PlayerHeadMaterial")
 
 [sub_resource type="CapsuleShape3D" id="PlayerCollisionShape"]
 radius = 0.32
 height = 1.85
 
-[node name="Main" type="Node3D"]
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ascii"]
+shader = ExtResource("3_shader")
+shader_parameter/cell_size = Vector2(12, 18)
+shader_parameter/colorize = true
+shader_parameter/show_source_image = false
+shader_parameter/contrast = 1.15
+shader_parameter/brightness = 0.06
+shader_parameter/saturation = 1.0
+shader_parameter/background_color = Color(0.008, 0.012, 0.018, 1)
+shader_parameter/glyph_softness = 0.08
 
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+[node name="Main" type="Node3D" unique_id=959249374]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=1125246767]
 environment = SubResource("Environment_dark")
 
-[node name="Sun" type="DirectionalLight3D" parent="."]
-rotation = Vector3(-0.9, -0.6, 0.0)
+[node name="Sun" type="DirectionalLight3D" parent="." unique_id=1030010910]
+transform = Transform3D(0.8253356, 0.44229966, -0.3509874, 0, 0.62161, 0.7833269, 0.5646425, -0.6465076, 0.51303685, 0, 0, 0)
 light_energy = 1.25
 shadow_enabled = true
 
-[node name="Floor" type="StaticBody3D" parent="."]
-position = Vector3(0, -0.25, 0)
+[node name="Floor" type="StaticBody3D" parent="." unique_id=1101260429]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.25, 0)
 
-[node name="Mesh" type="MeshInstance3D" parent="Floor"]
+[node name="Mesh" type="MeshInstance3D" parent="Floor" unique_id=340401681]
 mesh = SubResource("FloorMesh")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Floor"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Floor" unique_id=1357669544]
 shape = SubResource("FloorCollisionShape")
 
-[node name="Player" type="CharacterBody3D" parent="."]
-position = Vector3(0, 1, 4)
+[node name="Player" type="CharacterBody3D" parent="." unique_id=509991260]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 4)
 script = ExtResource("1_player")
 
-[node name="Body" type="MeshInstance3D" parent="Player"]
-position = Vector3(0, -0.12, 0)
+[node name="Body" type="MeshInstance3D" parent="Player" unique_id=923639874]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.12, 0)
 mesh = SubResource("PlayerBodyMesh")
 
-[node name="Head" type="MeshInstance3D" parent="Player"]
-position = Vector3(0, 0.82, 0)
+[node name="Head" type="MeshInstance3D" parent="Player" unique_id=1436873352]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.82, 0)
 mesh = SubResource("PlayerHeadMesh")
 
-[node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Player" unique_id=537795468]
 shape = SubResource("PlayerCollisionShape")
 
-[node name="CameraPivot" type="Node3D" parent="Player"]
-position = Vector3(0, 0.7, 0)
+[node name="CameraPivot" type="Node3D" parent="Player" unique_id=298528584]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
 
-[node name="Camera3D" type="Camera3D" parent="Player/CameraPivot"]
-position = Vector3(0, 2.7, 6.2)
+[node name="Camera3D" type="Camera3D" parent="Player/CameraPivot" unique_id=992141431]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.7, 6.2)
 current = true
 fov = 72.0
 
-[node name="AsciiEffect" type="CanvasLayer" parent="."]
+[node name="AsciiEffect" type="CanvasLayer" parent="." unique_id=1850052415]
 script = ExtResource("2_ascii")
 
-[node name="ColorRect" type="ColorRect" parent="AsciiEffect"]
+[node name="BackBufferCopy" type="BackBufferCopy" parent="AsciiEffect" unique_id=1095616583]
+copy_mode = 2
+
+[node name="ColorRect" type="ColorRect" parent="AsciiEffect" unique_id=397719384]
 material = SubResource("ShaderMaterial_ascii")
 offset_right = 1280.0
 offset_bottom = 720.0

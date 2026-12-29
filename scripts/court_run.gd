@@ -18,7 +18,7 @@ func _process(delta: float) -> void:
     if not finished:
         run_time += delta
     message_time = maxf(message_time - delta, 0.0)
-    if player.global_position.y < -7.0:
+    if player.global_position.y < -7.0 or player.dead:
         player.respawn(court.SANCTUARY if court.checkpoint_active else court.START)
         _announce("Returned to checkpoint")
     if court.gate_open and not finished and player.global_position.distance_to(court.START) < 2.2:

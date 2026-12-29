@@ -3,8 +3,12 @@ extends CharacterBody3D
 signal strike(origin: Vector3, direction: Vector3)
 signal reset_requested
 signal interact_requested
+signal damaged(amount: float)
+signal evaded
+signal died
+signal parried
 
-enum MovementState { NORMAL, QUICKSTEP, GLIDE, BACKSTEP }
+enum MovementState { NORMAL, QUICKSTEP, GLIDE, BACKSTEP, ROLL }
 @export_category("Movement")
 @export var walk_speed: float = 4.5
 @export var sprint_speed: float = 8.0
@@ -36,6 +40,24 @@ enum MovementState { NORMAL, QUICKSTEP, GLIDE, BACKSTEP }
 @onready var visual_root: Node3D = $VisualRoot
 @onready var rig: Node3D = $VisualRoot/DancerRig
 
+@export_category("Combat")
+@export var max_health: float = 100.0
+@export var roll_speed: float = 10.5
+@export var roll_duration: float = 0.48
+var health: float = 100.0
+var heal_charges: int = 3
+var heal_timer: float = 0.0
+var stagger_timer: float = 0.0
+var parry_timer: float = 0.0
+var guarding: bool = false
+var dead: bool = false
+var flow: int = 0
+var flow_timer: float = 0.0
+var combo: int = 0
+var combo_window: float = 0.0
+var attack_buffer: float = 0.0
+var strike_damage: float = 24.0
+var lock_target: Node3D
 var yaw: float = 0.0
 var pitch: float = -0.32
 var facing_yaw: float = 0.0
@@ -63,6 +85,7 @@ func _ready() -> void:
     facing_yaw = yaw
     camera_pivot.rotation.x = pitch
     stamina = max_stamina
+    health = max_health
     Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -88,6 +111,34 @@ func _rotate_camera(dx: float, dy: float) -> void:
     camera_pivot.rotation.x = pitch
 
 func _physics_process(delta: float) -> void:
+    if dead:
+        return
+    stagger_timer = maxf(0.0, stagger_timer - delta)
+    parry_timer = maxf(0.0, parry_timer - delta)
+    combo_window = maxf(0.0, combo_window - delta)
+    attack_buffer = maxf(0.0, attack_buffer - delta)
+    flow_timer = maxf(0.0, flow_timer - delta)
+    if flow_timer <= 0.0:
+        flow = 0
+    if Input.is_action_just_pressed("lock_on"):
+        _toggle_lock()
+    if is_instance_valid(lock_target):
+        if not lock_target.is_in_group("lockable") or global_position.distance_to(lock_target.global_position) > 24.0:
+            lock_target = null
+        else:
+            var offset := lock_target.global_position - global_position
+            yaw = lerp_angle(yaw, atan2(-offset.x, -offset.z), 1.0 - exp(-10.0 * delta))
+            rotation.y = yaw
+    if heal_timer > 0.0:
+        heal_timer = maxf(0.0, heal_timer - delta)
+        if heal_timer <= 0.0:
+            health = minf(max_health, health + 55.0)
+    if Input.is_action_just_pressed("heal") and heal_charges > 0 and heal_timer <= 0.0 and movement_state == MovementState.NORMAL and attack_timer <= 0.0 and stagger_timer <= 0.0:
+        heal_charges -= 1
+        heal_timer = 0.85
+    guarding = Input.is_action_pressed("guard") and movement_state == MovementState.NORMAL and attack_timer <= 0.0 and heal_timer <= 0.0 and stagger_timer <= 0.0
+    if Input.is_action_just_pressed("guard") and guarding:
+        parry_timer = 0.13
     recovery_timer = maxf(recovery_timer - delta, 0.0)
     keep_facing_timer = maxf(keep_facing_timer - delta, 0.0)
     regen_delay = maxf(regen_delay - delta, 0.0)
@@ -103,7 +154,9 @@ func _physics_process(delta: float) -> void:
     var grounded := is_on_floor()
     if not direction.is_zero_approx():
         keep_facing_timer = 0.0
-    if Input.is_action_just_pressed("quickstep"):
+    if Input.is_action_just_pressed("roll"):
+        _queue(MovementState.ROLL)
+    elif Input.is_action_just_pressed("quickstep"):
         _queue(MovementState.BACKSTEP if direction.is_zero_approx() else MovementState.QUICKSTEP)
     elif Input.is_action_just_pressed("glide_dash"):
         _queue(MovementState.GLIDE)
@@ -112,10 +165,12 @@ func _physics_process(delta: float) -> void:
     elif velocity.y < 0.0:
         velocity.y = 0.0
 
-    if movement_state == MovementState.NORMAL and grounded and recovery_timer <= 0.0 and queued_action >= 0:
+    if movement_state == MovementState.NORMAL and grounded and recovery_timer <= 0.0 and queued_action >= 0 and stagger_timer <= 0.0 and heal_timer <= 0.0 and (attack_timer <= 0.0 or attack_hit):
         var requested := queued_action
         queued_action = -1
-        if requested == MovementState.GLIDE and _spend(22.0):
+        if requested == MovementState.ROLL and _spend(18.0):
+            _start_action(MovementState.ROLL, direction, roll_speed, roll_duration)
+        elif requested == MovementState.GLIDE and _spend(22.0):
             _start_action(MovementState.GLIDE, direction, glide_speed, glide_duration)
         elif requested == MovementState.QUICKSTEP and _spend(12.0):
             _start_action(MovementState.QUICKSTEP, direction, quickstep_speed, quickstep_duration)
@@ -125,7 +180,12 @@ func _physics_process(delta: float) -> void:
         if grounded and Input.is_action_just_pressed("jump"):
             velocity.y = jump_velocity
         _normal_move(direction, input_vector.length(), grounded, delta)
-        if Input.is_action_just_pressed("attack") and grounded and attack_timer <= 0.0 and recovery_timer <= 0.0 and not suppress_capture_attack and _spend(14.0):
+        if Input.is_action_just_pressed("attack") and not suppress_capture_attack:
+            attack_buffer = 0.24
+        if attack_buffer > 0.0 and grounded and attack_timer <= 0.0 and recovery_timer <= 0.0 and heal_timer <= 0.0 and stagger_timer <= 0.0 and not guarding and _spend(14.0):
+            combo = (combo + 1) % 3 if combo_window > 0.0 else 0
+            strike_damage = [24.0, 29.0, 36.0][combo] + float(flow) * 2.0
+            attack_buffer = 0.0
             attack_timer = ATTACK_DURATION
             attack_hit = false
     else:
@@ -136,7 +196,7 @@ func _physics_process(delta: float) -> void:
     var progress := 1.0 - action_timer / maxf(action_duration, 0.001)
     move_and_slide()
     if active_state != MovementState.NORMAL and action_timer <= 0.0:
-        recovery_timer = glide_recovery if active_state == MovementState.GLIDE else quickstep_recovery
+        recovery_timer = 0.21 if active_state == MovementState.ROLL else (glide_recovery if active_state == MovementState.GLIDE else quickstep_recovery)
         velocity.x *= momentum_retention
         velocity.z *= momentum_retention
         movement_state = MovementState.NORMAL
@@ -148,6 +208,7 @@ func _physics_process(delta: float) -> void:
         attack_timer = maxf(0.0, attack_timer - delta)
         if not attack_hit and attack_timer <= ATTACK_DURATION * 0.60:
             attack_hit = true
+            combo_window = 0.7
             strike.emit(global_position, _forward())
 
 func _queue(state: MovementState) -> void:
@@ -170,6 +231,10 @@ func _normal_move(direction: Vector3, strength: float, grounded: bool, delta: fl
         speed = sprint_speed
     if attack_timer > 0.0:
         speed *= 0.72
+    if guarding:
+        speed *= 0.48
+    if heal_timer > 0.0 or stagger_timer > 0.0:
+        speed *= 0.15
     var target := direction * speed * strength
     var horizontal := Vector3(velocity.x, 0.0, velocity.z)
     var rate := deceleration if direction.is_zero_approx() else acceleration
@@ -201,6 +266,8 @@ func _action_move(direction: Vector3, delta: float) -> void:
         action_direction = Vector3(-sin(new_yaw), 0.0, -cos(new_yaw))
     var progress := 1.0 - action_timer / maxf(action_duration, 0.001)
     var speed_factor := lerpf(1.0, 0.76, progress) if movement_state == MovementState.GLIDE else 1.0
+    if movement_state == MovementState.ROLL:
+        speed_factor = 1.0 - 0.5 * progress
     velocity.x = action_direction.x * action_speed * speed_factor
     velocity.z = action_direction.z * action_speed * speed_factor
     action_timer = maxf(0.0, action_timer - delta)
@@ -211,6 +278,9 @@ func _update_visual(delta: float, active_state: MovementState, progress: float) 
     if horizontal.length_squared() > 0.04 and active_state != MovementState.BACKSTEP and keep_facing_timer <= 0.0:
         var target_yaw := atan2(-horizontal.x, -horizontal.z)
         facing_yaw = lerp_angle(facing_yaw, target_yaw, 1.0 - exp(-rotation_speed * delta))
+    if is_instance_valid(lock_target) and active_state != MovementState.ROLL:
+        var target_offset := lock_target.global_position - global_position
+        facing_yaw = lerp_angle(facing_yaw, atan2(-target_offset.x, -target_offset.z), 1.0 - exp(-rotation_speed * delta))
     var spin := 0.0
     if spin_elapsed < spin_duration:
         spin_elapsed = minf(spin_elapsed + delta, spin_duration)
@@ -224,6 +294,10 @@ func _update_visual(delta: float, active_state: MovementState, progress: float) 
         motion = "quickstep"
     elif active_state == MovementState.GLIDE:
         motion = "glide"
+    elif active_state == MovementState.ROLL:
+        motion = "roll"
+    elif guarding:
+        motion = "guard"
     var attack_progress := 1.0 - attack_timer / ATTACK_DURATION if attack_timer > 0.0 else -1.0
     rig.pose(delta, horizontal.length(), lateral, turn, motion, progress, is_on_floor(), attack_progress)
 
@@ -239,13 +313,81 @@ func respawn(where: Vector3) -> void:
     spin_elapsed = spin_duration
     keep_facing_timer = 0.0
     stamina = max_stamina
+    health = max_health
+    heal_charges = 3
+    dead = false
+    heal_timer = 0.0
+    stagger_timer = 0.0
+    attack_buffer = 0.0
+    parry_timer = 0.0
+    guarding = false
+    flow = 0
+    flow_timer = 0.0
+    combo_window = 0.0
+    lock_target = null
     regen_delay = 0.0
     yaw = 0.0
     rotation.y = 0.0
     facing_yaw = 0.0
     visual_root.rotation.y = 0.0
 
+func invulnerable() -> bool:
+    var t := action_duration - action_timer
+    match movement_state:
+        MovementState.ROLL: return t >= 0.06 and t <= 0.34
+        MovementState.QUICKSTEP: return t >= 0.035 and t <= 0.13
+        MovementState.BACKSTEP: return t >= 0.04 and t <= 0.11
+        MovementState.GLIDE: return t >= 0.07 and t <= 0.16
+    return false
+
+func receive_hit(amount: float, source: Vector3) -> String:
+    if dead:
+        return "dead"
+    if invulnerable():
+        flow = mini(5, flow + 1)
+        flow_timer = 5.0
+        evaded.emit()
+        return "evade"
+    var toward := source - global_position
+    toward.y = 0.0
+    if guarding and _forward().dot(toward.normalized()) > 0.25:
+        if parry_timer > 0.0:
+            parry_timer = 0.0
+            flow = mini(5, flow + 2)
+            flow_timer = 5.0
+            parried.emit()
+            return "parry"
+        if _spend(amount * 0.65):
+            amount *= 0.25
+        else:
+            stagger_timer = 0.65
+    health = maxf(0.0, health - amount)
+    flow = 0
+    heal_timer = 0.0
+    attack_timer = 0.0
+    stagger_timer = maxf(stagger_timer, 0.22)
+    damaged.emit(amount)
+    if health <= 0.0:
+        dead = true
+        died.emit()
+    return "hit"
+
+func _toggle_lock() -> void:
+    if is_instance_valid(lock_target):
+        lock_target = null
+        return
+    var best: float = 18.0
+    for target in get_tree().get_nodes_in_group("lockable"):
+        var dist: float = global_position.distance_to(target.global_position)
+        if dist < best:
+            best = dist
+            lock_target = target
+
 func motion_name() -> String:
+    if dead: return "FALLEN"
+    if heal_timer > 0.0: return "MENDING"
+    if movement_state == MovementState.ROLL: return "ROLL"
+    if guarding: return "GUARD"
     if movement_state == MovementState.QUICKSTEP:
         return "QUICKSTEP"
     if movement_state == MovementState.GLIDE:

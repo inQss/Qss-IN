@@ -97,6 +97,23 @@ toggle_hud={
 "events": [Object(InputEventKey,"physical_keycode":72)]
 }
 
+roll={
+"deadzone": 0.24,
+"events": [Object(InputEventKey,"physical_keycode":67), Object(InputEventJoypadButton,"device":-1,"button_index":7)]
+}
+guard={
+"deadzone": 0.24,
+"events": [Object(InputEventMouseButton,"button_index":2), Object(InputEventJoypadButton,"device":-1,"button_index":8)]
+}
+heal={
+"deadzone": 0.24,
+"events": [Object(InputEventKey,"physical_keycode":84), Object(InputEventJoypadButton,"device":-1,"button_index":13)]
+}
+lock_on={
+"deadzone": 0.24,
+"events": [Object(InputEventKey,"physical_keycode":88), Object(InputEventJoypadButton,"device":-1,"button_index":11)]
+}
+
 [rendering]
 
 

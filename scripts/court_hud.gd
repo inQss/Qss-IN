@@ -12,6 +12,7 @@ var prompt: Label
 var notice: Label
 var stamina: ProgressBar
 var stamina_label: Label
+var health_label: Label
 var map: Control
 var hud_visible: bool = true
 
@@ -34,7 +35,7 @@ func _ready() -> void:
     map.size = Vector2(180, 214)
     _label(right, "◇ Resonance   ● Start", Vector2(12, 258), 12, MUTED)
 
-    var bottom := _panel(Vector2(24, -98), Vector2(306, 74), false, true)
+    var bottom := _panel(Vector2(24, -122), Vector2(306, 98), false, true)
     status = _label(bottom, "STILL", Vector2(14, 5), 14, TEAL)
     stamina_label = _label(bottom, "100 / 100", Vector2(216, 5), 14, TEXT)
     stamina = ProgressBar.new()
@@ -50,11 +51,12 @@ func _ready() -> void:
     stamina.add_theme_stylebox_override("background", bar_bg)
     stamina.add_theme_stylebox_override("fill", bar_fill)
     _label(bottom, "STAMINA", Vector2(14, 48), 11, MUTED)
+    health_label = _label(bottom, "", Vector2(14, 70), 14, GOLD)
 
     var controls := _panel(Vector2(-258, -113), Vector2(234, 89), true, true)
-    _label(controls, "WASD · Q step · E glide", Vector2(12, 8), 13, TEXT)
-    _label(controls, "Shift sprint · Space jump", Vector2(12, 27), 13, MUTED)
-    _label(controls, "LMB cut · F interact · R reset", Vector2(12, 46), 12, MUTED)
+    _label(controls, "WASD · Q step · E glide · C roll", Vector2(12, 8), 13, TEXT)
+    _label(controls, "Shift sprint · Space jump · T heal", Vector2(12, 27), 13, MUTED)
+    _label(controls, "LMB cut · RMB guard · X lock", Vector2(12, 46), 12, MUTED)
     _label(controls, "F1 3D · F2 ASCII scale · H HUD", Vector2(12, 65), 11, MUTED)
 
     prompt = _center_label(-139, 20, TEXT)
@@ -77,6 +79,7 @@ func refresh(player, court, seconds: float, finished: bool, best: float, message
         objective.text = "Attune resonances  " + str(count) + " / 3"
     clock.text = _time(seconds)
     status.text = player.motion_name()
+    health_label.text = "HP %d/%d   Mends %d   Flow %d" % [player.health, player.max_health, player.heal_charges, player.flow]
     stamina.max_value = player.max_stamina
     stamina.value = player.stamina
     stamina_label.text = str(int(round(player.stamina))) + " / " + str(int(player.max_stamina))

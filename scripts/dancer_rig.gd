@@ -9,6 +9,7 @@ var forearms: Array[Node3D] = []
 var thighs: Array[Node3D] = []
 var shins: Array[Node3D] = []
 var scarf: Node3D
+var skirt_panels: Array[Node3D] = []
 var phase: float = 0.0
 var mantle: StandardMaterial3D
 var cloth: StandardMaterial3D
@@ -26,6 +27,13 @@ func _ready() -> void:
     hips = _pivot(self, "Hips", Vector3(0, 0.93, 0))
     _box(hips, Vector3(0.37, 0.23, 0.25), Vector3(0, 0.02, 0), cloth)
     _box(hips, Vector3(0.41, 0.075, 0.28), Vector3(0, 0.12, 0), gold)
+    for i in range(6):
+        var angle := TAU * float(i) / 6.0
+        var panel := _pivot(hips, "Coattail", Vector3(sin(angle)*0.17, 0, cos(angle)*0.14))
+        panel.rotation.y = angle
+        _taper(panel, 0.11, 0.17, 0.39, Vector3(0,-0.23,0.07), mantle if i % 2 == 0 else cloth)
+        _box(panel, Vector3(0.18,0.04,0.025), Vector3(0,-0.40,0.15), gold)
+        skirt_panels.append(panel)
     torso = _pivot(hips, "Torso", Vector3(0, 0.12, 0))
     _taper(torso, 0.22, 0.145, 0.43, Vector3(0, 0.22, 0), mantle)
     _taper(torso, 0.27, 0.20, 0.11, Vector3(0, 0.38, 0), metal)
@@ -35,6 +43,12 @@ func _ready() -> void:
     _sphere(head, Vector3(0, 0.18, 0), Vector3(0.15, 0.18, 0.14), ivory)
     _box(head, Vector3(0.24, 0.045, 0.035), Vector3(0, 0.20, -0.128), cloth)
     _taper(head, 0.035, 0.12, 0.13, Vector3(0, 0.36, 0.015), metal)
+    _box(head, Vector3(0.035,0.26,0.035), Vector3(0,0.19,-0.15), gold)
+    for side in [-1.0, 1.0]:
+        var plate := _pivot(torso, "ShoulderPlate", Vector3(side*0.25,0.40,0))
+        plate.rotation.z = side * 0.28
+        _taper(plate, 0.13, 0.19, 0.14, Vector3.ZERO, metal)
+        _box(plate, Vector3(0.22,0.04,0.21), Vector3(0,0.06,0), gold)
     scarf = _pivot(torso, "MantleTail", Vector3(0, 0.34, 0.19))
     _box(scarf, Vector3(0.26, 0.70, 0.065), Vector3(0, -0.34, 0.065), mantle)
     _box(scarf, Vector3(0.26, 0.07, 0.068), Vector3(0, -0.67, 0.065), gold)
@@ -94,6 +108,14 @@ func pose(delta: float, speed: float, lateral: float, turn: float, motion: Strin
         stride = 0.10
         crouch = 0.09 * arc
         scarf_pitch = -1.35
+    elif motion == "roll":
+        crouch = 0.45 * sin(progress * PI)
+        spread = 0.10
+        stride = 0.0
+        scarf_pitch = -1.1
+    elif motion == "guard":
+        spread = 0.35
+        arm_lift = -0.75
     elif not grounded:
         stride = 0.0
         wave = 0.0
@@ -101,6 +123,10 @@ func pose(delta: float, speed: float, lateral: float, turn: float, motion: Strin
         arm_lift = -0.25
         crouch = 0.07
         scarf_pitch = -0.6
+    rotation.x = -TAU * progress if motion == "roll" else 0.0
+    position.y = sin(progress * PI) * 0.72 if motion == "roll" else 0.0
+    for i in range(skirt_panels.size()):
+        skirt_panels[i].rotation.x = -gait * 0.35 + sin(phase + float(i)) * 0.08
     _smooth_rotation(torso, Vector3(lean, 0, roll), blend)
     hips.position.y = lerpf(hips.position.y, 0.93 + bob - crouch, blend)
     _smooth_rotation(scarf, Vector3(scarf_pitch, sin(phase) * 0.11, -roll), blend)
@@ -113,6 +139,8 @@ func pose(delta: float, speed: float, lateral: float, turn: float, motion: Strin
             leg_pitch = -0.42 if i == 0 else 0.25
         elif motion != "normal":
             leg_pitch = -0.33 if i == 0 else 0.40
+        if motion == "roll":
+            leg_pitch = -1.2
         var bend := maxf(-leg_pitch, 0.0) * 0.85 + (0.25 if not grounded else 0.05)
         _smooth_rotation(thighs[i], Vector3(leg_pitch, 0, sign_side * 0.035), blend)
         _smooth_rotation(shins[i], Vector3(bend, 0, 0), blend)

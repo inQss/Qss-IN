@@ -114,6 +114,11 @@ lock_on={
 "events": [Object(InputEventKey,"physical_keycode":88), Object(InputEventJoypadButton,"device":-1,"button_index":11)]
 }
 
+trial={
+"deadzone": 0.24,
+"events": [Object(InputEventKey,"physical_keycode":71)]
+}
+
 [rendering]
 
 

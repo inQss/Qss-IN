@@ -49,7 +49,7 @@ script = ExtResource("4_court")
 [node name="Player" type="CharacterBody3D" parent="."]
 position = Vector3(0, 0.96, 17)
 collision_layer = 2
-collision_mask = 1
+collision_mask = 5
 floor_snap_length = 0.35
 script = ExtResource("1_player")
 

@@ -9,8 +9,13 @@ var message_time: float = 0.0
 var message: String = ""
 var best_time: float = 0.0
 var audio: Node
+var encounters: Node
 
 func _ready() -> void:
+    encounters = preload("res://scripts/encounters.gd").new()
+    add_child(encounters)
+    encounters.enemy_defeated.connect(func(title): _announce(title + " defeated"))
+    encounters.victory.connect(func(): _announce("The Hollow Conductor defeated", 6.0))
     audio = preload("res://scripts/impact_audio.gd").new()
     add_child(audio)
     player.damaged.connect(func(_amount): audio.cue("hit"))
@@ -21,10 +26,14 @@ func _ready() -> void:
     player.reset_requested.connect(reset_run)
 
 func _process(delta: float) -> void:
+    if Input.is_action_just_pressed("trial") and not encounters.started:
+        encounters.start(player, Vector3(0,0,2))
+        _announce("The Conductor trial begins")
     if not finished:
         run_time += delta
     message_time = maxf(message_time - delta, 0.0)
     if player.global_position.y < -7.0 or player.dead:
+        encounters.reset()
         player.respawn(court.SANCTUARY if court.checkpoint_active else court.START)
         _announce("Returned to checkpoint")
     if court.gate_open and not finished and player.global_position.distance_to(court.START) < 2.2:
@@ -36,6 +45,9 @@ func _process(delta: float) -> void:
 
 func _on_strike(origin: Vector3, direction: Vector3) -> void:
     audio.cue("cut")
+    if encounters.strike(origin, direction, player.strike_damage):
+        audio.cue("hit")
+        return
     if court.register_hit(origin, direction):
         audio.cue("hit")
         _announce("Training hit · " + str(court.hits), 1.4)
@@ -49,6 +61,7 @@ func _on_interact() -> void:
         _announce(result)
 
 func reset_run() -> void:
+    encounters.reset()
     court.reset_progress()
     player.respawn(court.START)
     run_time = 0.0

@@ -26,6 +26,7 @@ func _make(duration: float, start: float, end: float, noise: float) -> AudioStre
     wav.data = buffer
     return wav
 func cue(id: String) -> void:
+    if DisplayServer.get_name() == "headless": return
     if not clips.has(id): return
     var voice := AudioStreamPlayer.new()
     add_child(voice)

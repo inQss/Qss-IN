@@ -13,8 +13,12 @@ var notice: Label
 var stamina: ProgressBar
 var stamina_label: Label
 var health_label: Label
+var boss_panel: Panel
+var boss_bar: ProgressBar
+var boss_name: Label
 var map: Control
 var hud_visible: bool = true
+var ui_elapsed: float = 0.0
 
 func _ready() -> void:
     layer = 5
@@ -53,12 +57,29 @@ func _ready() -> void:
     _label(bottom, "STAMINA", Vector2(14, 48), 11, MUTED)
     health_label = _label(bottom, "", Vector2(14, 70), 14, GOLD)
 
-    var controls := _panel(Vector2(-258, -113), Vector2(234, 89), true, true)
+    var controls := _panel(Vector2(-302, -133), Vector2(278, 109), true, true)
     _label(controls, "WASD · Q step · E glide · C roll", Vector2(12, 8), 13, TEXT)
     _label(controls, "Shift sprint · Space jump · T heal", Vector2(12, 27), 13, MUTED)
     _label(controls, "LMB cut · RMB guard · X lock", Vector2(12, 46), 12, MUTED)
     _label(controls, "F1 3D · F2 ASCII scale · H HUD", Vector2(12, 65), 11, MUTED)
+    _label(controls, "F interact · Z stance · K save · L load · R reset", Vector2(12,84),11,MUTED)
 
+    boss_panel = _panel(Vector2(-210,22),Vector2(420,60))
+    boss_panel.anchor_left = 0.5
+    boss_panel.anchor_right = 0.5
+    boss_panel.offset_left = -210
+    boss_panel.offset_right = 210
+    boss_name = _label(boss_panel,"THE HOLLOW CONDUCTOR",Vector2(12,7),16,GOLD)
+    boss_bar = ProgressBar.new()
+    boss_panel.add_child(boss_bar)
+    boss_bar.position = Vector2(12,35)
+    boss_bar.size = Vector2(396,12)
+    boss_bar.show_percentage = false
+    boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var boss_fill := StyleBoxFlat.new()
+    boss_fill.bg_color = Color(0.73,0.27,0.26)
+    boss_bar.add_theme_stylebox_override("fill",boss_fill)
+    boss_panel.hide()
     prompt = _center_label(-139, 20, TEXT)
     notice = _center_label(-180, 16, GOLD)
 
@@ -68,6 +89,7 @@ func _unhandled_input(event: InputEvent) -> void:
         root.visible = hud_visible
 
 func refresh(player, court, seconds: float, finished: bool, best: float, message: String) -> void:
+    ui_elapsed += get_process_delta_time()
     var count: int = court.sigil_count()
     if finished:
         objective.text = "COURT COMPLETE  ·  Best " + _time(best)
@@ -89,12 +111,21 @@ func refresh(player, court, seconds: float, finished: bool, best: float, message
     stamina_label.text = str(int(round(player.stamina))) + " / " + str(int(player.max_stamina))
     prompt.text = court.interaction_at(player.global_position)
     notice.text = message
+    var encounter = court.get_parent().encounters
+    var boss = encounter.boss if is_instance_valid(encounter) else null
+    boss_panel.visible = is_instance_valid(boss) and boss.enabled and boss.health > 0.0 and player.global_position.distance_to(boss.global_position)<22.0
+    if boss_panel.visible:
+        boss_name.text = "THE HOLLOW CONDUCTOR  ·  PHASE " + ("II" if boss.phase_two else "I")
+        boss_bar.max_value = boss.max_health
+        boss_bar.value = boss.health
     map.north_open = court.north_gate_open
     map.player_position = player.global_position
     map.player_heading = player.facing_yaw
     map.collected = court.collected
     map.gate_open = court.gate_open
-    map.queue_redraw()
+    if ui_elapsed >= 0.10:
+        ui_elapsed = 0.0
+        map.queue_redraw()
 
 func _time(seconds: float) -> String:
     var minutes := int(seconds / 60.0)

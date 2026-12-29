@@ -1,77 +1,59 @@
-# Qss:in — The Stillwater Court (v0.6)
+# Qss:in — The Silent Forum | v0.11 vertical slice (prototype)
 
-An original 3D action-game prototype rendered in colored ASCII. The goal is
-deliberate combat with the flowing, precise movement of a dancer.
+Original 3D action game in colored ASCII. A duelist's graceful, ballet-inspired movement meets deliberate, demanding combat in an interconnected world.
 
-**Engine:** Godot 4.8 Standard · GL Compatibility · no external assets or plugins.
+Godot 4.8 Standard · GL Compatibility · no external assets, plug-ins or recordings.
 
-## Play the first court
+## Play
 
-1. Open `project.godot` in Godot 4.8 and let it import the assets.
-2. Run the main scene with **F5**. The map and character are built when the game starts.
-3. Explore both cloisters and the raised northern sanctuary. Attune the three
-   glowing resonances with **F** (gamepad Y), open the eastern gate and return
-   to the arrival marker. The timer stops on completion.
-4. Activate the sanctuary marker with F to establish a respawn point.
-5. The three practice targets in the arena react to a cut. Press R to restart
-   the run; session best time is retained until you close the game.
+Import project.godot in Godot 4.8 and run F5. The world and articulated character are generated at runtime. Start in Stillwater Court. Collect three resonances, open its eastern shortcut, then explore the northern Silent Forum. Take the optional Silver Thread in the western gallery, activate the sanctuary checkpoint, defeat the two Vigils and the Hollow Conductor, open the gallery shortcut, return to the start. The run timer stops only after the combined route is completed. You may explore the northern region before completing the first gate.
 
-## Controls
-
-| Action | Keyboard / mouse | Gamepad |
+| Action | Keyboard / mouse | Controller (standard mapping) |
 | --- | --- | --- |
-| Move | WASD | Left stick |
-| Camera | Mouse | Right stick |
-| Sprint | Shift | Left shoulder |
-| Jump | Space | South face button (A / Cross) |
-| Quickstep | Q + direction | East face button (B / Circle) + direction |
-| Backstep | Q without direction | East face button without direction |
-| Pirouette glide | E | Right shoulder |
-| Training cut | Left mouse button | West face button (X / Square) |
-| Interact | F | North face button (Y / Triangle) |
+| Move / camera | WASD / mouse | Left / right stick |
+| Sprint / jump | Shift / Space | L shoulder / A (Cross) |
+| Quickstep / backstep | Q + direction / no direction | B (Circle) |
+| Roll / pirouette glide | C / E | Left stick press / R shoulder |
+| Cut / guard-parry | Left / right mouse | X (Square) / right stick press |
+| Lock-on | X | D-pad up |
+| Mend / interact | T / F | D-pad left / Y (Triangle) |
+| Switch stance (relic) | Z | D-pad right |
+| Save / restore checkpoint | K / L | auto-save / D-pad down |
 | Reset run | R | Start |
-| Compare source 3D / ASCII | F1 | — |
-| ASCII cell presets | F2 | — |
-| Toggle HUD | H | — |
-| Release mouse | Esc (click to recapture) | — |
+| ASCII / raw 3D; grid preset; HUD | F1; F2; H | — |
+| Release mouse | Esc | — |
 
-The gameplay buttons are configured in the project InputMap; physical gamepad
-testing is still pending. On macOS, function keys may require Fn.
+The checkpoint restores progress at the sanctuary or start, not mid-combat. A resumed run is excluded from session/persistent records. Interactions auto-save; R starts a fresh run without deleting the saved checkpoint. Physical gamepad and browser input still need verification.
 
-## What's in this milestone
+## Release history
 
-- A hand-designed, interconnected layout: arrival courtyard, central practice
-  ring, western and eastern cloisters, northern sanctuary, rising ramp, and
-  an unlockable shortcut.
-- An articulated procedural character with a mask, mantle, armor, blade and
-  independent visual facing. Gait, leaning, sway, leap poses and pirouette
-  are generated from movement, not played as external animations.
-- Responsive collision-based walking/sprinting, jump, backstep, quickstep,
-  steerable glide, short action buffer, and stamina.
-- A provisional cut and reactive practice targets; no enemy AI, damage,
-  hit-point system, invulnerability frames, inventory, or finished combat yet.
-- Collision-aware orbit camera using a SpringArm3D.
-- The proven PNG glyph atlas and GL Compatibility screen-capture pipeline;
-  improved five-tap cell sampling, adjustable grid presets, raw-3D comparison.
-- A non-ASCII HUD with a minimap, stamina, run timer, objectives and prompts.
+- v0.7 Art of Motion: roll, distinct i-frames, stamina, timed guard/parry, mending, Flow and three-strike chains, articulated coat/armor.
+- v0.8 Visual Identity: edge-aware ASCII, architectural details, original synthetic action sounds.
+- v0.9 First Encounter: Vigils, two-phase Hollow Conductor, attacks, telegraphs, recovery and lock-on.
+- v0.10 Interconnected World: high spine, branching lower galleries, relic stance, boss-unlocked shortcut and timed return.
+- v0.11 Vertical Slice: checkpoint persistence, best time, HUD boss bar, death pause, HUD redraw throttling, non-threaded Web preset, integrated tests.
 
-## Verification
-
-Run the automated checks from the repository root:
+## Tests
 
 ```sh
 godot --headless --editor --import --quit
-godot --headless --fixed-fps 60 --script res://tests/court_smoke.gd
+for t in court combat encounter world save; do
+  godot --headless --fixed-fps 60 --script "res://tests/${t}_smoke.gd" || exit 1
+done
 ```
 
-The smoke test checks the actual physics scene, inputs, actions, ramp and
-both cloisters, closed/open gate collision, checkpoint, practice hit,
-and timed-run reset. It does not replace a graphical playtest.
+These tests verify logic and physics, not rendered images, input feel, audio fidelity or GPU performance. The character is a procedural articulated prototype, not a fully skinned production model. AI uses explicit arena state machines, not navigation meshes; weapon stance and combat balance are first-pass. No final boss animation, full inventory or production art pipeline is claimed.
 
-Development baseline v0.5 was verified by the project owner in Godot on macOS.
-The v0.6 package was tested using Godot 4.8 headless. GPU-rendered appearance,
-physical gamepad feel, performance on Apple Silicon, and HTML5 export still
-require hands-on verification.
+## Web build
 
-See [map and implementation notes](docs/court-v0.6.md) and
-[renderer notes](docs/renderer.md).
+Install the export templates matching Godot 4.8 from the editor (Editor → Manage Export Templates). The repository includes a Web preset with threading disabled.
+
+```sh
+mkdir -p build/web
+godot --headless --export-release Web build/web/index.html
+python3 -m http.server 8000 --directory build/web
+```
+
+Open localhost:8000. Export was attempted, but the development environment did not contain web_nothreads release/debug templates. No working web build is claimed or published. Verify browser pointer lock, gamepad, audio, storage and frame rate on the target Mac before public distribution.
+
+See docs/v0.7.md through docs/v0.11.md and docs/renderer.md.

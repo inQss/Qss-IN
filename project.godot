@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Qss:in - The Stillwater Court"
+config/name="Qss:in - The Silent Forum"
 run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
@@ -117,6 +117,15 @@ lock_on={
 weapon_swap={
 "deadzone": 0.24,
 "events": [Object(InputEventKey,"physical_keycode":90), Object(InputEventJoypadButton,"device":-1,"button_index":14)]
+}
+
+save_checkpoint={
+"deadzone": 0.24,
+"events": [Object(InputEventKey,"physical_keycode":75)]
+}
+load_checkpoint={
+"deadzone": 0.24,
+"events": [Object(InputEventKey,"physical_keycode":76), Object(InputEventJoypadButton,"device":-1,"button_index":12)]
 }
 
 [rendering]

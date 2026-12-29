@@ -24,6 +24,12 @@ func _run() -> void:
     p.parry_timer = 0.1
     check(p.receive_hit(30.0,p.global_position+p._forward()*2.0) == "parry", "timed guard parries")
     p.guarding = false
+    for i in range(20): await physics_frame
+    Input.action_press("heal")
+    for i in range(3): await physics_frame
+    Input.action_release("heal")
+    for i in range(65): await physics_frame
+    check(p.health == p.max_health and p.heal_charges == 2, "mend consumes charge and restores HP after windup")
     p.respawn(scene.court.START)
     check(p.health == p.max_health and p.heal_charges == 3, "respawn restores combat state")
     print("COMBAT SMOKE: ", failures, " failures")

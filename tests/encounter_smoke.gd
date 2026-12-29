@@ -28,6 +28,16 @@ func _run() -> void:
     check(e.boss.phase_two,"boss changes phase below half health")
     e.boss._begin_tell(Vector3.BACK)
     check(e.boss.warning.visible and e.boss.state==e.boss.State.TELL,"boss telegraphs attack")
+    e.boss.pattern = 0
+    e.boss.heading = Vector3.BACK
+    var before: float = p.health
+    e.boss._resolve_attack()
+    check(p.health < before, "boss strike damages player within telegraph reach")
+    p.guarding = true
+    p.parry_timer = 0.1
+    p.facing_yaw = 0.0
+    e.boss._resolve_attack()
+    check(e.boss.state == e.boss.State.STAGGER, "player parry opens boss punish window")
     e.boss.take_hit(500.0)
     check(e.won,"boss defeat triggers victory")
     e.reset()

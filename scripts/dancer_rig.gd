@@ -123,8 +123,9 @@ func pose(delta: float, speed: float, lateral: float, turn: float, motion: Strin
         arm_lift = -0.25
         crouch = 0.07
         scarf_pitch = -0.6
-    rotation.x = -TAU * progress if motion == "roll" else 0.0
-    position.y = sin(progress * PI) * 0.72 if motion == "roll" else 0.0
+    var tumble := -TAU * progress if motion == "roll" else 0.0
+    rotation.x = tumble
+    position = Vector3(0,0.93-0.93*cos(tumble),-0.93*sin(tumble)) if motion == "roll" else Vector3.ZERO
     for i in range(skirt_panels.size()):
         skirt_panels[i].rotation.x = -gait * 0.35 + sin(phase + float(i)) * 0.08
     _smooth_rotation(torso, Vector3(lean, 0, roll), blend)

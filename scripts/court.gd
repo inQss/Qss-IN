@@ -1,5 +1,6 @@
 extends Node3D
 ## First original interconnected practice map, built from inexpensive primitive meshes.
+const Contact = preload("res://scripts/weapon_contact.gd")
 const START := Vector3(0, 0.96, 17)
 const SANCTUARY := Vector3(0, 1.76, -21.4)
 const SIGIL_POSITIONS := [
@@ -309,25 +310,28 @@ func interact(where: Vector3) -> String:
         return "Shortcut opened"
     return ""
 
-func register_hit(origin: Vector3, direction: Vector3) -> bool:
-    var best := -1
-    var best_distance := 3.0
+func register_sweep(previous: PackedVector3Array,current: PackedVector3Array,origin: Vector3,hit_ids: Dictionary) -> int:
+    var count := 0
     for i in range(targets.size()):
-        var offset := targets[i].global_position + Vector3(0, 0.95, 0) - origin
-        offset.y = 0
-        var dist := offset.length()
-        if dist < best_distance and (dist < 0.2 or direction.dot(offset.normalized()) > 0.45):
-            best_distance = dist
-            best = i
-    if best < 0:
-        return false
-    hits += 1
-    target_heads[best].material_override = struck
-    var tween := target_heads[best].create_tween()
-    tween.tween_property(target_heads[best], "scale", Vector3(1.18, 1.18, 1.18), 0.09)
-    tween.tween_property(target_heads[best], "scale", Vector3.ONE, 0.17)
-    tween.tween_callback(func(): target_heads[best].material_override = target_mat)
-    return true
+        var target := targets[i]
+        var key := target.get_instance_id()
+        if hit_ids.has(key):
+            continue
+        var center := target.global_position+Vector3(0,0.95,0)
+        if origin.distance_to(center)>4.4:
+            continue
+        if not Contact.touches(previous,current,center,0.36,1.15) or not Contact.clear_path(get_world_3d(),origin,center):
+            continue
+        hit_ids[key] = true
+        hits += 1
+        count += 1
+        var head := target_heads[i]
+        head.material_override = struck
+        var tween := head.create_tween()
+        tween.tween_property(head,"scale",Vector3.ONE*1.14,0.08)
+        tween.tween_property(head,"scale",Vector3.ONE,0.15)
+        tween.tween_callback(func(): head.material_override = target_mat)
+    return count
 
 func reset_progress() -> void:
     for i in range(collected.size()):

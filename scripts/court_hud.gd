@@ -61,11 +61,11 @@ func _ready() -> void:
     magic_hint = _label(bottom,"",Vector2(14,130),12,MUTED)
 
     var controls := _panel(Vector2(-322, -153), Vector2(298, 129), true, true)
-    _label(controls, "WASD · Q step · E glide · C roll", Vector2(12, 8), 13, TEXT)
-    _label(controls, "Shift sprint · V quiet · Space jump · T heal", Vector2(12, 27), 12, MUTED)
-    _label(controls, "LMB cut · RMB guard · X lock", Vector2(12, 46), 12, MUTED)
+    _label(controls, "WASD · C roll · Space jump", Vector2(12, 8), 13, TEXT)
+    _label(controls, "Shift sprint · V quiet · T heal", Vector2(12, 27), 12, MUTED)
+    _label(controls, "LMB light · J heavy · RMB guard · X lock", Vector2(12, 46), 12, MUTED)
     _label(controls, "F1 3D · F2 grid · F3 layers · H HUD", Vector2(12, 65), 11, MUTED)
-    _label(controls, "F interact · Z stance · K save · L load · R reset", Vector2(12,84),11,MUTED)
+    _label(controls, "F interact · Z weapon · K save · L load · R reset", Vector2(12,84),11,MUTED)
     _label(controls, "G / LT · pulse (requires Silver Thread)", Vector2(12,103),11,MUTED)
 
     level_panel = _panel(Vector2(-235,-158), Vector2(470,316))
@@ -133,7 +133,7 @@ func refresh(player, court, seconds: float, finished: bool, best: float, message
     magic_bar.max_value = player.max_magic
     magic_bar.value = player.magic
     magic_label.text = "RESONANCE %d / %d" % [player.magic,player.max_magic]
-    magic_hint.text = "G / LT · Pulse 20   |   Flow %d" % player.flow if player.relic_owned else "Flow %d  ·  Stance I" % player.flow
+    magic_hint.text = "%s  ·  Flow %d" % [player.weapon_name(),player.flow]
     if game.level_menu and not root.visible:
         root.show()
         hud_visible = true

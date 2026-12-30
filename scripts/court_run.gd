@@ -51,6 +51,7 @@ func _ready() -> void:
     player.noise_emitted.connect(func(cue): audio.cue(cue))
     player.magic_cast.connect(_on_magic)
     player.strike.connect(_on_strike)
+    player.weapon_sweep.connect(_on_weapon_sweep)
     player.interact_requested.connect(_on_interact)
     player.reset_requested.connect(reset_run)
 
@@ -97,14 +98,16 @@ func _process(delta: float) -> void:
         _announce("Court completed · R / Start to run again", 8.0)
     hud.refresh(player, court, run_time, finished, best_time, message if message_time > 0.0 else "")
 
-func _on_strike(origin: Vector3, direction: Vector3) -> void:
+func _on_strike(_origin: Vector3, _direction: Vector3) -> void:
     audio.cue("cut")
-    if encounters.strike(origin, direction, player.strike_damage):
+
+func _on_weapon_sweep(previous: PackedVector3Array,current: PackedVector3Array) -> void:
+    var contacts: int = encounters.sweep(previous,current,player.global_position,player.strike_damage,player.strike_impact(),player.struck_ids)
+    var training_hits: int = court.register_sweep(previous,current,player.global_position,player.struck_ids)
+    if contacts>0 or training_hits>0:
         audio.cue("hit")
-        return
-    if court.register_hit(origin, direction):
-        audio.cue("hit")
-        _announce("Training hit · " + str(court.hits), 1.4)
+    if training_hits>0:
+        _announce("Training hit · "+str(court.hits),1.4)
 
 func _on_interact() -> void:
     if level_menu:
@@ -128,7 +131,7 @@ func _on_interact() -> void:
 func _input(event: InputEvent) -> void:
     if not level_menu or event.is_echo():
         return
-    if event.is_action_pressed("quickstep") or event.is_action_pressed("ui_cancel"):
+    if event.is_action_pressed("menu_back") or event.is_action_pressed("ui_cancel"):
         _toggle_level_menu(false)
         get_viewport().set_input_as_handled()
     elif event.is_action_pressed("interact"):
@@ -290,7 +293,7 @@ func load_checkpoint(path: String = RunSave.PATH) -> bool:
     court.relic_taken = data.get("relic",false)
     court.relic.visible = not court.relic_taken
     player.relic_owned = court.relic_taken
-    player.weapon_mode = 1 if player.relic_owned and data.get("weapon",0)==1 else 0
+    player.weapon_mode = 1 if data.get("weapon",0)==1 else 0
     player.respawn(court.SANCTUARY if court.checkpoint_active else court.START)
     court_route_complete = data.get("route",false)
     run_time = clampf(float(time_val),0.0,86400.0)

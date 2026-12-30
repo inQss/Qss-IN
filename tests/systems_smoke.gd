@@ -22,12 +22,13 @@ func _run() -> void:
     var c = game.court
     for i in range(10): await physics_frame
     check(InputMap.has_action("quiet_walk") and InputMap.has_action("cast_magic"),"quiet walk and magic actions registered")
+    p.weapon_mode = 1
     p._emit_noise(4.0,"step")
     check(p.can_be_heard_at(p.global_position+Vector3(3,0,0)) and not p.can_be_heard_at(p.global_position+Vector3(6,0,0)),"hearing radius is deterministic")
-    p.weapon_mode = 1
+    p.weapon_mode = 0
     p.noise_time = 0.0
     p._emit_noise(4.0,"step")
-    check(p.noise_radius < 4.0,"Silver Thread is quieter")
+    check(p.noise_radius < 4.0,"Twinblade is quieter")
     p.weapon_mode = 0
     game.encounters.start(p,Vector3(0,0,2))
     var e = game.encounters.enemies[0]

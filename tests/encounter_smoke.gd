@@ -18,7 +18,13 @@ func _run() -> void:
     for i in range(8): await physics_frame
     p._toggle_lock()
     check(is_instance_valid(p.lock_target),"lock selects living opponent")
-    check(e.strike(p.global_position,Vector3.FORWARD,24.0) and first.health<first.max_health,"strike deals damage to enemy")
+    var at: Vector3 = first.global_position
+    var prev := PackedVector3Array([at+Vector3(-0.65,0,0),at+Vector3(-0.65,0.5,0)])
+    var next := PackedVector3Array([at+Vector3(0.65,0,0),at+Vector3(0.65,0.5,0)])
+    var hit_ids := {}
+    check(e.sweep(prev,next,p.global_position,24.0,12.0,hit_ids)==1 and first.health<first.max_health,"swept blade deals damage to enemy")
+    var after_hit: float = first.health
+    check(e.sweep(prev,next,p.global_position,24.0,12.0,hit_ids)==0 and first.health==after_hit,"same attack cannot hit enemy twice")
     first.take_hit(200.0)
     e.enemies[1].take_hit(200.0)
     check(e.boss.enabled and e.boss.is_in_group("lockable"),"defeat wardens activates boss")

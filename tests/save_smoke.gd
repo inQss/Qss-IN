@@ -24,6 +24,9 @@ func _run() -> void:
     check(game.load_checkpoint(TEST_PATH),"checkpoint reloads")
     check(c.collected[0] and c.boss_defeated and c.north_gate_open and c.relic_taken and game.player.weapon_mode==1,"progress round trips")
     check(game.resumed and game.player.global_position.distance_to(c.SANCTUARY)<0.2,"resume at sanctuary excludes record")
+    game.reset_run()
+    game.player.weapon_mode = 1
+    check(game.save_checkpoint(TEST_PATH) and game.load_checkpoint(TEST_PATH) and game.player.weapon_mode==1 and not game.player.relic_owned,"scythe choice persists independently of relic")
     var file := FileAccess.open(TEST_PATH,FileAccess.WRITE)
     file.store_string("invalid")
     file.close()

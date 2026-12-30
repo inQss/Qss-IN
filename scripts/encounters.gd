@@ -1,6 +1,7 @@
 extends Node3D
 signal victory
 signal enemy_defeated(title: String)
+const Contact = preload("res://scripts/weapon_contact.gd")
 const Duelist = preload("res://scripts/duelist.gd")
 var player: CharacterBody3D
 var enemies: Array[Node3D] = []
@@ -35,20 +36,21 @@ func _defeated(enemy: Node3D) -> void:
         if remaining == 0:
             boss.enabled = true
             boss.add_to_group("lockable")
-func strike(origin: Vector3, direction: Vector3, damage: float) -> bool:
-    var best: Node3D
-    var dist := 3.2
-    for e in enemies:
-        if e.health <= 0.0 or not e.enabled: continue
-        var offset: Vector3 = e.global_position-origin
-        if absf(offset.y)>2.0: continue
-        offset.y = 0.0
-        if offset.length()<dist and (offset.length()<0.4 or direction.dot(offset.normalized())>0.38):
-            var ray := PhysicsRayQueryParameters3D.create(origin,e.global_position,1)
-            if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): continue
-            best = e
-            dist = offset.length()
-    return best.take_hit(damage, player.strike_impact()) if is_instance_valid(best) else false
+func sweep(previous: PackedVector3Array,current: PackedVector3Array,origin: Vector3,damage: float,impact: float,hit_ids: Dictionary) -> int:
+    var count := 0
+    for enemy in enemies:
+        if enemy.health<=0.0 or not enemy.enabled or hit_ids.has(enemy.get_instance_id()):
+            continue
+        if origin.distance_to(enemy.global_position)>4.4:
+            continue
+        var radius := 0.65 if enemy.boss else 0.40
+        var height := 3.2 if enemy.boss else 2.0
+        if Contact.touches(previous,current,enemy.global_position,radius,height) and Contact.clear_path(get_world_3d(),origin,enemy.global_position):
+            hit_ids[enemy.get_instance_id()] = true
+            enemy.take_hit(damage,impact)
+            count += 1
+    return count
+
 func pulse(origin: Vector3, power: float) -> int:
     var count := 0
     for e in enemies:

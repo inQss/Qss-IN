@@ -1,15 +1,19 @@
 shader_type canvas_item;
 render_mode unshaded;
 
-// Three distinct scales from one screen snapshot. Compatibility/WebGL2:
+// Five complementary glyph layers from one screen snapshot. GL/WebGL2:
 // no compute, HDR buffer, depth texture or Forward+ requirement.
 uniform sampler2D screen_texture : hint_screen_texture, filter_nearest, repeat_disable;
 uniform sampler2D glyph_atlas : filter_nearest, repeat_disable;
 uniform vec2 cell_size = vec2(10.0, 16.0);
 uniform bool colorize = true;
-uniform int layer_count : hint_range(1, 3) = 3;
+uniform int layer_count : hint_range(1, 5) = 5;
 uniform float detail_strength : hint_range(0.0, 1.0) = 0.82;
 uniform float accent_strength : hint_range(0.0, 1.0) = 0.72;
+// Layer 4 preserves local material texture; layer 5 restores fine color edges.
+uniform float texture_strength : hint_range(0.0, 1.0) = 0.86;
+uniform float micro_contour_strength : hint_range(0.0, 1.0) = 0.90;
+uniform float flat_noise_reduction : hint_range(0.0, 1.0) = 0.44;
 uniform float paper_strength : hint_range(0.0, 1.0) = 0.43;
 uniform float vignette = 0.10;
 uniform bool show_source_image = false;
@@ -30,6 +34,8 @@ float hash_cell(vec2 p) {
 vec3 tap(vec2 uv, vec2 px) {
     return texture(screen_texture, clamp(uv, px * 0.5, vec2(1.0) - px * 0.5)).rgb;
 }
+// The smaller grids use the same alphabet but choose characters by
+// signed local contrast and orientation instead of overall brightness.
 float glyph(float id, vec2 local_uv) {
     vec2 tile_uv = (vec2(0.5) + local_uv * vec2(11.0,17.0)) / vec2(12.0,18.0);
     return texture(glyph_atlas, vec2((id + tile_uv.x) / 24.0, tile_uv.y)).r;
@@ -121,6 +127,76 @@ void fragment() {
             float micro_id = bright>0.88 && local>0.24 ? 21.0 : 1.0;
             vec3 accent = mix(ink_color(m),vec3(1.0),0.18);
             result = mix(result,accent,glyph(micro_id,fract(mcoord))*spark*sparse*accent_strength);
+        }
+        if (layer_count >= 4) {
+            // Independent offset mid-scale grid. Sample the actual material
+            // inside a coarse cell. Recover both light flecks AND dark chips;
+            // flat areas become quieter rather than getting extra random ink.
+            vec2 tgrid = max(grid*0.64,vec2(4.0,6.0));
+            vec2 tcoord = pixel/tgrid+vec2(0.68,0.43);
+            vec2 tc = (floor(tcoord)+0.5-vec2(0.68,0.43))*tgrid*SCREEN_PIXEL_SIZE;
+            vec2 ts = tgrid*SCREEN_PIXEL_SIZE*0.41;
+            vec3 t = tap(tc,SCREEN_PIXEL_SIZE);
+            vec3 ta = tap(tc+vec2(ts.x,ts.y),SCREEN_PIXEL_SIZE);
+            vec3 tb = tap(tc-vec2(ts.x,ts.y),SCREEN_PIXEL_SIZE);
+            vec3 td = t-(ta+tb)*0.5;
+            float local_texture = length(td);
+            float coarse_difference = length(t-source);
+            float activity = smoothstep(0.024,0.17,max(local_texture*1.35,coarse_difference*0.78));
+            // Selective calmer background: retain the base grid in smooth
+            // areas, but lower ink contrast instead of piling on more marks.
+            float calm = flatness*(1.0-activity);
+            result = mix(result,paper,calm*flat_noise_reduction*texture_strength);
+
+            // Restore some local pigment in the paper between coarse strokes.
+            vec3 tpaper = paper_tint + pow(pigment(t),vec3(1.10))*paper_strength;
+            result = mix(result,tpaper,activity*texture_strength*0.46*(1.0-structure*0.82));
+            float signed_detail = luma(t)-luma(source);
+            float tex_id = 9.0;
+            if (local_texture<0.08) { tex_id = 3.0; }
+            else if (signed_detail< -0.035) { tex_id = 8.0; }
+            else if (coarse_difference>0.22) { tex_id = 13.0; }
+            vec3 textured_ink = ink_color(t);
+            // Negative-contrast glyphs cut into the bright coarse cell.
+            if (signed_detail< -0.025 || luma(td)< -0.04) {
+                textured_ink = paper_tint+pigment(t)*0.26;
+            }
+            float tmask = glyph(tex_id,fract(tcoord));
+            float tex_alpha = tmask*activity*texture_strength*(0.78+0.22*(1.0-structure));
+            result = mix(result,textured_ink,tex_alpha);
+        }
+        if (layer_count >= 5) {
+            // Fine chromatic silhouette recovery. A thin object, seam or
+            // armor edge can cross the large cell; sample the smaller grid
+            // and adapt both its tiny ASCII strokes and local paper color.
+            vec2 egrid = max(grid*0.38,vec2(4.0,5.0));
+            vec2 ecoord = pixel/egrid+vec2(0.39,0.76);
+            vec2 ec = (floor(ecoord)+0.5-vec2(0.39,0.76))*egrid*SCREEN_PIXEL_SIZE;
+            vec2 es = max(egrid*0.40,vec2(1.0))*SCREEN_PIXEL_SIZE;
+            vec3 e = tap(ec,SCREEN_PIXEL_SIZE);
+            vec3 ex = tap(ec+vec2(es.x,0.0),SCREEN_PIXEL_SIZE)-tap(ec-vec2(es.x,0.0),SCREEN_PIXEL_SIZE);
+            vec3 ey = tap(ec+vec2(0.0,es.y),SCREEN_PIXEL_SIZE)-tap(ec-vec2(0.0,es.y),SCREEN_PIXEL_SIZE);
+            float gx = length(ex);
+            float gy = length(ey);
+            float gradient = max(gx,gy);
+            float mismatch = length(e-source);
+            float edge_mask = smoothstep(0.050,0.29,gradient+0.30*mismatch);
+            // A real local edge is required; avoids speckles in the sky.
+            edge_mask *= smoothstep(0.021,0.12,gradient);
+            float restoration = edge_mask*micro_contour_strength;
+            vec3 epaper = paper_tint+pow(pigment(e),vec3(1.10))*paper_strength;
+            // Correct color bleed on strong edges even under coarse glyphs.
+            vec3 edge_base = mix(epaper,ink_color(e),structure*0.58);
+            float repair = restoration*smoothstep(0.06,0.28,mismatch)*0.74;
+            result = mix(result,edge_base,repair);
+
+            float edge_id = gx>gy*1.4 ? 16.0 : (gy>gx*1.4 ? 4.0 : (luma(ex)*luma(ey)>0.0 ? 17.0 : 18.0));
+            if (gradient>0.54 && gx>0.16 && gy>0.16) { edge_id = 7.0; }
+            float emask = glyph(edge_id,fract(ecoord));
+            vec3 edge_ink = ink_color(e);
+            if (luma(e)<y-0.09) { edge_ink = paper_tint+pigment(e)*0.26; }
+            // Let the thin stroke win only at a measured edge.
+            result = mix(result,edge_ink,emask*restoration*0.96);
         }
         float shade = 1.0 - vignette*smoothstep(0.30,0.74,length(SCREEN_UV-vec2(0.5)));
         COLOR = vec4(clamp(result*shade,vec3(0.0),vec3(1.0)),1.0);

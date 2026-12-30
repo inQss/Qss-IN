@@ -6,6 +6,7 @@ uniform vec4 court_color : source_color = vec4(0.65,0.47,0.32,1.0);
 uniform vec4 forum_color : source_color = vec4(0.36,0.33,0.50,1.0);
 uniform float block_scale = 1.0;
 uniform float weathering = 0.20;
+uniform float fine_surface_detail : hint_range(0.0, 1.0) = 0.74;
 varying vec3 world_pos;
 varying vec3 world_normal;
 
@@ -45,7 +46,18 @@ void fragment() {
         vec3 moss = mix(vec3(0.23,0.43,0.17),vec3(0.22,0.31,0.38),north);
         stone = mix(stone,moss,patina*0.28);
     }
-    ALBEDO = stone*block*mix(0.62,1.0,seam);
+    // Broad world-space mineral grain and tiny eroded veins feed the
+    // renderer with REAL local contrast. Fade below screen resolution
+    // to avoid moire/flicker on distant surfaces.
+    vec2 grit_pos = p*vec2(4.4,6.8)+vec2(6.7,13.2);
+    float footprint = max(length(dFdx(grit_pos)),length(dFdy(grit_pos)));
+    float resolved = (1.0-smoothstep(0.15,0.85,footprint))*fine_surface_detail;
+    float grit = noise2(grit_pos);
+    float vein = 1.0-smoothstep(0.025,0.115,abs(grit-0.36));
+    float stone_grain = 1.0+resolved*((grit-0.50)*0.46-vein*0.17);
+    // Narrow lighter worn shoulder next to the mortar.
+    float shoulder = smoothstep(0.025,0.065,seam_dist)*(1.0-smoothstep(0.075,0.14,seam_dist));
+    ALBEDO = stone*block*mix(0.62,1.0,seam)*stone_grain*(1.0+shoulder*0.10*resolved);
     ROUGHNESS = 0.87;
     SPECULAR = 0.26;
 }

@@ -365,6 +365,7 @@ func _stone_mat(court_color: Color, forum_color: Color, block_scale: float, weat
     mat.set_shader_parameter("forum_color", forum_color)
     mat.set_shader_parameter("block_scale", block_scale)
     mat.set_shader_parameter("weathering", weathering)
+    mat.set_shader_parameter("fine_surface_detail", 0.74)
     return mat
 
 func _mat(color: Color, metallic: float = 0.0, emission: float = 0.0) -> StandardMaterial3D:

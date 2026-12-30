@@ -1,11 +1,14 @@
 extends CanvasLayer
-## Chromatic ASCII: structure, contours, sparse accents; one proven screen copy.
+## Five-layer chromatic ASCII: structure, contour, glints, material texture, fine edge recovery.
 @export_category("ASCII Grid")
 @export_range(6, 24, 1) var cell_width: int = 10
 @export_range(10, 32, 1) var cell_height: int = 16
-@export_range(1, 3, 1) var layer_count: int = 3
+@export_range(1, 5, 1) var layer_count: int = 5
 @export_range(0.0, 1.0, 0.05) var detail_strength: float = 0.82
 @export_range(0.0, 1.0, 0.05) var accent_strength: float = 0.72
+@export_range(0.0, 1.0, 0.05) var texture_strength: float = 0.86
+@export_range(0.0, 1.0, 0.05) var micro_contour_strength: float = 0.90
+@export_range(0.0, 1.0, 0.05) var flat_noise_reduction: float = 0.44
 @export_range(0.0, 1.0, 0.05) var paper_strength: float = 0.43
 
 @export_category("Image Grading")
@@ -24,7 +27,7 @@ var quality_index: int = 0
 var zone_mix: float = 0.0
 const SIZES := [Vector2(10, 16), Vector2(14, 20), Vector2(8, 12)]
 const QUALITY_NAMES := ["BALANCED", "COARSE", "FINE"]
-const LAYER_NAMES := ["SINGLE", "DUAL", "TRIPLE"]
+const LAYER_NAMES := ["SINGLE", "DUAL", "TRIPLE", "QUAD", "PENTA"]
 const COURT_SHADOW := Vector3(0.14, 0.17, 0.29)
 const FORUM_SHADOW := Vector3(0.24, 0.16, 0.32)
 const COURT_LIGHT := Vector3(1.0, 0.91, 0.76)
@@ -63,13 +66,13 @@ func _unhandled_input(event: InputEvent) -> void:
         cell_height = int(SIZES[quality_index].y)
         _apply()
     if event.is_action_pressed("ascii_detail"):
-        layer_count = 3 if layer_count <= 1 else layer_count-1
+        layer_count = 5 if layer_count <= 1 else layer_count-1
         _apply()
 
 func mode_name() -> String:
     if show_source_image:
         return "RAW 3D"
-    return LAYER_NAMES[layer_count-1] + " / " + QUALITY_NAMES[quality_index]
+    return LAYER_NAMES[clampi(layer_count,1,5)-1] + " / " + QUALITY_NAMES[quality_index]
 
 func _apply_palette() -> void:
     shader_material.set_shader_parameter("shadow_ink", COURT_SHADOW.lerp(FORUM_SHADOW, zone_mix))
@@ -82,9 +85,13 @@ func _apply() -> void:
     shader_material.set_shader_parameter("contrast", contrast)
     shader_material.set_shader_parameter("brightness", brightness)
     shader_material.set_shader_parameter("saturation", saturation)
+    layer_count = clampi(layer_count,1,5)
     shader_material.set_shader_parameter("layer_count", layer_count)
     shader_material.set_shader_parameter("detail_strength", detail_strength)
     shader_material.set_shader_parameter("accent_strength", accent_strength)
+    shader_material.set_shader_parameter("texture_strength", texture_strength)
+    shader_material.set_shader_parameter("micro_contour_strength", micro_contour_strength)
+    shader_material.set_shader_parameter("flat_noise_reduction", flat_noise_reduction)
     shader_material.set_shader_parameter("paper_strength", paper_strength)
     shader_material.set_shader_parameter("show_source_image", show_source_image)
     _apply_palette()

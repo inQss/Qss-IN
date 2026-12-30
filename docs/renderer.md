@@ -1,42 +1,53 @@
-# ASCII Renderer — v0.6
+# ASCII Renderer — v0.13 Chromatic Court
 
-The renderer converts the live 3D viewport into a character grid while
-leaving the 3D scene, collision, camera and game logic independent.
-The known-good v0.4 version is preserved on
-`fix/ascii-screen-capture-diagnostics-v0.4`.
+The live 3D viewport is converted into colored ASCII without changing physics,
+camera, collision or game logic. The proven explicit viewport BackBufferCopy and
+GL Compatibility canvas shader are retained; the HUD is rendered above ASCII.
 
 ## Pipeline
 
-- GL Compatibility / full-viewport ColorRect under AsciiEffect CanvasLayer.
-- Explicit BackBufferCopy before the screen texture is sampled.
-- Ten glyphs from the existing 160 x 20 bitmap `assets/glyph_atlas.png`.
-  The old SVG is retained as historical source, not used at runtime.
-- Five samples within each cell reduce aliasing; luminance selects the glyph,
-  while color shading keeps geometry and lights legible.
-- HUD is rendered in a separate higher layer and is not converted into ASCII.
+- Colored underpainting preserves the live scene's local material hue and
+  luminance without replacing every material with a teal tint.
+- Layer 1: a five-tap structure grid selects glyphs from a density ramp.
+  Stable punctuation variation and gaps reduce repetition in flat fields.
+- Layer 2: an offset half-scale grid samples directional local changes.
+  Directional glyphs occupy edges and negative space rather than duplicating
+  the first layer's brightness ramp.
+- Layer 3: an offset quarter-scale grid places sparse small glints near bright
+  local contrast. It is intentionally subtle, not a full independent carpet.
+- The 24-tile 288 x 18 bitmap is original and generated reproducibly by
+  `python3 tools/make_ascii_atlas.py`. Legacy atlases remain in the repository.
+- No depth texture, multiple screen readbacks, Forward+ or compute shader.
+  Apparent depth comes from multiscale contours and the actual 3D light/fog,
+  occlusion and world geometry; this is not a depth-buffer reconstruction.
 
-## Tuning
+## Controls and inspector
 
 | Property | Default |
 | --- | ---: |
-| Cell width | 8 |
-| Cell height | 12 |
+| Cell width / height | 10 / 16 |
+| Layers | 3 |
+| Detail strength | 0.82 |
+| Accent strength | 0.72 |
+| Paper strength | 0.43 |
+| Contrast | 1.13 |
+| Brightness | 0.015 |
+| Saturation | 1.48 |
 | Colorize | true |
-| Contrast | 1.05 |
-| Brightness | 0.07 |
-| Saturation | 1.05 |
 
-F1 switches between the raw source and ASCII view. F2 cycles 8 x 12,
-12 x 18, and 6 x 10 glyph cells. The presets change visual granularity, not
-guaranteed GPU performance. H toggles the independent HUD.
-A dark threshold suppresses glyphs for nearly black source pixels.
+F1 toggles raw 3D / ASCII. F2 cycles 10×16, 14×20, 8×12. F3 cycles
+3 → 2 → 1 → 3 ASCII layers. H hides the HUD. Inspector properties on
+AsciiEffect allow adjusting the layered look. Raw mode bypasses the shader
+effect when it compiles; if a platform shows black, disable the AsciiEffect
+CanvasLayer in the editor to isolate it.
 
 ## Verification
 
-The previous renderer was manually validated on the owner's Mac in v0.4.
-The new shader retains the same capture and glyph texture architecture, but
-the current v0.6 variation has only been checked in headless mode. Shader
-compilation on a real GL driver, lighting appearance, ASCII readability and
-GPU performance need a local graphical run. In case of visual trouble, F1
-allows comparison with the source scene if the shader compiles; the editor's
-AsciiEffect visibility can also be disabled to isolate the effect.
+Headless Godot validation covers configuration, layer cycling, HUD separation,
+atlas dimensions, palette transitions, scenery and gameplay regression.
+The shader's equivalent standalone GLES3 fragment also compiled and rendered
+on Mesa llvmpipe with an abstract five-color chart; each color's dominant
+channel survived all modes and the three layer modes produced distinct pixel
+outputs. This is not a Godot window screenshot or Apple M1 performance test.
+Actual Godot rendering and visual art direction from gameplay still need
+manual testing on the target Mac.

@@ -1,23 +1,28 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
 
-// World-space masonry, consistent scale on walls, steps and floor.
-uniform vec4 court_color : source_color = vec4(0.27,0.40,0.42,1.0);
-uniform vec4 forum_color : source_color = vec4(0.40,0.32,0.40,1.0);
+// Warm sandstone / cool slate; coherent color patches and subtle chipped seams.
+uniform vec4 court_color : source_color = vec4(0.65,0.47,0.32,1.0);
+uniform vec4 forum_color : source_color = vec4(0.36,0.33,0.50,1.0);
 uniform float block_scale = 1.0;
 uniform float weathering = 0.20;
 varying vec3 world_pos;
 varying vec3 world_normal;
 
 float hash21(vec2 p) {
-    return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453);
+    return fract(sin(dot(mod(p, 127.0), vec2(127.1,311.7))) * 43758.5453);
 }
-
+float noise2(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    vec2 s = f*f*(3.0-2.0*f);
+    return mix(mix(hash21(i), hash21(i+vec2(1.0,0.0)),s.x),
+        mix(hash21(i+vec2(0.0,1.0)),hash21(i+vec2(1.0,1.0)),s.x),s.y);
+}
 void vertex() {
     world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
     world_normal = normalize(mat3(MODEL_MATRIX) * NORMAL);
 }
-
 void fragment() {
     vec3 n = abs(normalize(world_normal));
     vec2 p = n.y > 0.65 ? world_pos.xz : (n.x > n.z ? world_pos.zy : world_pos.xy);
@@ -27,12 +32,20 @@ void fragment() {
     vec2 cell = floor(p);
     vec2 uv = fract(p);
     float seam_dist = min(min(uv.x, 1.0-uv.x), min(uv.y, 1.0-uv.y));
-    // Anti-aliased seams suppress fine-line flicker at distance.
-    float seam = smoothstep(0.020, 0.065 + min(fwidth(seam_dist), 0.13), seam_dist);
-    float block = 1.0 - weathering + weathering * 2.0 * hash21(cell);
-    float north = smoothstep(24.0, 40.0, -world_pos.z);
-    vec3 stone = mix(court_color.rgb, forum_color.rgb, north);
-    ALBEDO = stone * block * mix(0.64, 1.0, seam);
-    ROUGHNESS = 0.85;
-    SPECULAR = 0.28;
+    float seam = smoothstep(0.018, 0.065 + min(fwidth(seam_dist), 0.12), seam_dist);
+    float block = 1.0-weathering+weathering*2.0*hash21(cell);
+    float north = smoothstep(24.0,40.0,-world_pos.z);
+    vec3 stone = mix(court_color.rgb,forum_color.rgb,north);
+    float patch = noise2(p*0.36+17.0);
+    float mineral = smoothstep(0.57,0.86,patch);
+    vec3 mineral_tint = mix(vec3(0.90,0.60,0.31),vec3(0.31,0.35,0.71),north);
+    stone = mix(stone,mineral_tint,mineral*0.30);
+    float patina = smoothstep(0.56,0.81,noise2(world_pos.xz*0.42+23.0));
+    if (n.y>0.65) {
+        vec3 moss = mix(vec3(0.23,0.43,0.17),vec3(0.22,0.31,0.38),north);
+        stone = mix(stone,moss,patina*0.28);
+    }
+    ALBEDO = stone*block*mix(0.62,1.0,seam);
+    ROUGHNESS = 0.87;
+    SPECULAR = 0.26;
 }

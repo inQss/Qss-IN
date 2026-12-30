@@ -8,16 +8,30 @@
 [ext_resource type="Script" path="res://scripts/court_run.gd" id="6_run"]
 [ext_resource type="Script" path="res://scripts/court_hud.gd" id="7_hud"]
 
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_court"]
+sky_top_color = Color(0.23, 0.35, 0.67, 1)
+sky_horizon_color = Color(0.92, 0.73, 0.55, 1)
+sky_curve = 0.23
+ground_bottom_color = Color(0.19, 0.22, 0.34, 1)
+ground_horizon_color = Color(0.84, 0.67, 0.53, 1)
+ground_curve = 0.28
+sun_angle_max = 18.0
+sun_curve = 0.15
+
+[sub_resource type="Sky" id="Sky_court"]
+sky_material = SubResource("SkyMaterial_court")
+
 [sub_resource type="Environment" id="Environment_court"]
-background_mode = 1
-background_color = Color(0.11, 0.20, 0.23, 1)
+background_mode = 2
+sky = SubResource("Sky_court")
 ambient_light_source = 2
-ambient_light_color = Color(0.52, 0.73, 0.77, 1)
-ambient_light_energy = 0.85
+ambient_light_color = Color(0.70, 0.72, 0.87, 1)
+ambient_light_energy = 0.62
 ambient_light_sky_contribution = 0.0
 fog_enabled = true
-fog_light_color = Color(0.16, 0.27, 0.30, 1)
-fog_density = 0.023
+fog_light_color = Color(0.69, 0.66, 0.77, 1)
+fog_density = 0.008
+fog_sky_affect = 0.0
 
 [sub_resource type="CapsuleShape3D" id="PlayerCollisionShape"]
 radius = 0.32
@@ -33,15 +47,15 @@ script = ExtResource("6_run")
 environment = SubResource("Environment_court")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-rotation_degrees = Vector3(-46, -35, 0)
-light_color = Color(0.72, 0.92, 0.95, 1)
-light_energy = 1.42
+rotation_degrees = Vector3(-34, -42, 0)
+light_color = Color(1, 0.83, 0.61, 1)
+light_energy = 1.25
 shadow_enabled = true
 
 [node name="FillLight" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-28, 140, 0)
-light_color = Color(1, 0.63, 0.35, 1)
-light_energy = 0.53
+light_color = Color(0.48, 0.60, 1, 1)
+light_energy = 0.68
 
 [node name="Court" type="Node3D" parent="."]
 script = ExtResource("4_court")

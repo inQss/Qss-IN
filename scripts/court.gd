@@ -39,21 +39,24 @@ var struck: StandardMaterial3D
 var elapsed: float = 0.0
 
 func _ready() -> void:
-    floor_mat = _stone_mat(Color(0.24, 0.36, 0.36), Color(0.34, 0.27, 0.34), 0.62, 0.16)
-    stone = _stone_mat(Color(0.30, 0.43, 0.44), Color(0.41, 0.33, 0.40), 1.05, 0.22)
-    stone_light = _stone_mat(Color(0.48, 0.59, 0.55), Color(0.57, 0.46, 0.43), 0.85, 0.13)
-    dark = _stone_mat(Color(0.10, 0.22, 0.24), Color(0.21, 0.15, 0.26), 0.9, 0.10)
-    brass = _mat(Color(0.68, 0.49, 0.25), 0.2)
-    teal = _mat(Color(0.28, 0.59, 0.56))
-    rune = _mat(Color(0.42, 0.91, 0.81), 0.0, 0.85)
-    amber = _mat(Color(1.0, 0.59, 0.21), 0.0, 0.7)
+    floor_mat = _stone_mat(Color(0.47, 0.34, 0.23), Color(0.28, 0.29, 0.44), 0.70, 0.22)
+    stone = _stone_mat(Color(0.65, 0.47, 0.32), Color(0.36, 0.33, 0.50), 1.05, 0.26)
+    stone_light = _stone_mat(Color(0.82, 0.69, 0.49), Color(0.64, 0.56, 0.76), 0.85, 0.18)
+    dark = _stone_mat(Color(0.24, 0.27, 0.37), Color(0.21, 0.16, 0.34), 0.9, 0.16)
+    brass = _mat(Color(0.86, 0.52, 0.18), 0.2)
+    teal = _mat(Color(0.18, 0.58, 0.63))
+    rune = _mat(Color(0.35, 0.95, 0.75), 0.0, 0.85)
+    amber = _mat(Color(1.0, 0.66, 0.20), 0.0, 0.7)
     spent = _mat(Color(0.15, 0.24, 0.25))
     target_mat = _mat(Color(0.71, 0.48, 0.29))
     struck = _mat(Color(0.35, 0.9, 0.76), 0.0, 0.6)
     _build_court()
     _build_north()
     _add_stillwater()
-    _add_gardens()
+    var scenery := Node3D.new()
+    scenery.name = "Scenery"
+    scenery.set_script(preload("res://scripts/court_scenery.gd"))
+    add_child(scenery)
     for i in range(SIGIL_POSITIONS.size()):
         _sigil(SIGIL_POSITIONS[i], i)
     _target(Vector3(-4.3, 0, 0))
@@ -129,11 +132,6 @@ func _build_court() -> void:
     _lantern(Vector3(3.8, 0.78, -23.5))
     _lantern(Vector3(-13.7, 0, -2.0))
     _lantern(Vector3(13.7, 0, -7.8))
-    # Silhouetted skyline beyond the enclosed practice space.
-    for i in range(11):
-        var x := -25.0 + float(i) * 5.0
-        var height := 4.0 + float((i * 7) % 8)
-        _visual_box(self, Vector3(x, height / 2.0, -70.0 - float(i % 3)), Vector3(3.7, height, 3.5), dark)
 
 func _build_north() -> void:
     # Original geography: a high spine plus two lower galleries forming a loop.
@@ -359,36 +357,6 @@ func _add_stillwater() -> void:
             for edge in [-1.0, 1.0]:
                 _visual_box(self, Vector3(x + edge * 1.24, 0.034, z), Vector3(0.08, 0.06, 3.55), brass)
                 _visual_box(self, Vector3(x, 0.034, z + edge * 1.74), Vector3(2.56, 0.06, 0.08), brass)
-
-func _add_gardens() -> void:
-    # Decorative clusters use six shared MultiMeshes, not hundreds of nodes.
-    # No collision or changes to the movement route.
-    var rng := RandomNumberGenerator.new()
-    rng.seed = 4127
-    var colors := [Color(0.29,0.64,0.48), Color(0.44,0.79,0.52), Color(0.75,0.65,0.28),
-        Color(0.38,0.53,0.69), Color(0.66,0.45,0.68), Color(0.94,0.63,0.32)]
-    for i in range(colors.size()):
-        var mesh := BoxMesh.new()
-        mesh.size = Vector3(0.065,0.34,0.055)
-        var material := _mat(colors[i])
-        mesh.material = material
-        var multi := MultiMesh.new()
-        multi.transform_format = MultiMesh.TRANSFORM_3D
-        multi.mesh = mesh
-        multi.instance_count = 64
-        for j in range(multi.instance_count):
-            var side := -1.0 if j % 2 == 0 else 1.0
-            var patch := j % 4
-            var north := i >= 3
-            var x := side*(16.4 + rng.randf_range(-0.4,0.4))
-            var z := (-33.0 - patch*7.0 if north else 16.0 - patch*9.0) + rng.randf_range(-0.9,0.9)
-            var h := rng.randf_range(0.55,1.35)
-            var basis := Basis.from_euler(Vector3(rng.randf_range(-0.3,0.3),rng.randf_range(0,TAU),rng.randf_range(-0.32,0.32))).scaled(Vector3(1.0,h,1.0))
-            multi.set_instance_transform(j, Transform3D(basis,Vector3(x,0.17*h,z)))
-        var garden := MultiMeshInstance3D.new()
-        garden.name = "GardenAccent"
-        garden.multimesh = multi
-        add_child(garden)
 
 func _stone_mat(court_color: Color, forum_color: Color, block_scale: float, weathering: float) -> ShaderMaterial:
     var mat := ShaderMaterial.new()

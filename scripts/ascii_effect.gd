@@ -1,16 +1,18 @@
 extends CanvasLayer
-## Layered color direction; preserves the proven canvas screen-copy path.
+## Chromatic ASCII: structure, contours, sparse accents; one proven screen copy.
 @export_category("ASCII Grid")
 @export_range(6, 24, 1) var cell_width: int = 10
 @export_range(10, 32, 1) var cell_height: int = 16
-@export var detail_enabled: bool = true
-@export_range(0.0, 1.0, 0.05) var detail_strength: float = 0.83
+@export_range(1, 3, 1) var layer_count: int = 3
+@export_range(0.0, 1.0, 0.05) var detail_strength: float = 0.82
+@export_range(0.0, 1.0, 0.05) var accent_strength: float = 0.72
+@export_range(0.0, 1.0, 0.05) var paper_strength: float = 0.43
 
 @export_category("Image Grading")
 @export var colorize: bool = true
-@export_range(0.5, 2.0, 0.05) var contrast: float = 1.05
-@export_range(-0.25, 0.25, 0.01) var brightness: float = 0.11
-@export_range(0.0, 1.5, 0.05) var saturation: float = 1.12
+@export_range(0.5, 2.0, 0.05) var contrast: float = 1.13
+@export_range(-0.25, 0.25, 0.01) var brightness: float = 0.015
+@export_range(0.0, 2.0, 0.05) var saturation: float = 1.48
 
 @export_category("Diagnostics")
 @export var show_source_image: bool = false
@@ -22,12 +24,13 @@ var quality_index: int = 0
 var zone_mix: float = 0.0
 const SIZES := [Vector2(10, 16), Vector2(14, 20), Vector2(8, 12)]
 const QUALITY_NAMES := ["BALANCED", "COARSE", "FINE"]
-const COURT_SHADOW := Vector3(0.25, 0.52, 0.51)
-const FORUM_SHADOW := Vector3(0.47, 0.36, 0.54)
-const COURT_LIGHT := Vector3(0.80, 0.97, 0.89)
-const FORUM_LIGHT := Vector3(1.0, 0.88, 0.72)
-const COURT_PAPER := Vector3(0.030, 0.052, 0.061)
-const FORUM_PAPER := Vector3(0.057, 0.037, 0.063)
+const LAYER_NAMES := ["SINGLE", "DUAL", "TRIPLE"]
+const COURT_SHADOW := Vector3(0.14, 0.17, 0.29)
+const FORUM_SHADOW := Vector3(0.24, 0.16, 0.32)
+const COURT_LIGHT := Vector3(1.0, 0.91, 0.76)
+const FORUM_LIGHT := Vector3(0.81, 0.86, 1.0)
+const COURT_PAPER := Vector3(0.035, 0.027, 0.048)
+const FORUM_PAPER := Vector3(0.042, 0.026, 0.060)
 
 func _ready() -> void:
     layer = 1
@@ -36,7 +39,7 @@ func _ready() -> void:
         push_error("AsciiEffect requires a ShaderMaterial on ColorRect.")
         return
     effect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    shader_material.set_shader_parameter("glyph_atlas", preload("res://assets/glyph_atlas.png"))
+    shader_material.set_shader_parameter("glyph_atlas", preload("res://assets/chromatic_glyphs.png"))
     _apply()
 
 func _process(delta: float) -> void:
@@ -60,13 +63,13 @@ func _unhandled_input(event: InputEvent) -> void:
         cell_height = int(SIZES[quality_index].y)
         _apply()
     if event.is_action_pressed("ascii_detail"):
-        detail_enabled = not detail_enabled
+        layer_count = 3 if layer_count <= 1 else layer_count-1
         _apply()
 
 func mode_name() -> String:
     if show_source_image:
         return "RAW 3D"
-    return ("DUAL" if detail_enabled else "SINGLE") + " / " + QUALITY_NAMES[quality_index]
+    return LAYER_NAMES[layer_count-1] + " / " + QUALITY_NAMES[quality_index]
 
 func _apply_palette() -> void:
     shader_material.set_shader_parameter("shadow_ink", COURT_SHADOW.lerp(FORUM_SHADOW, zone_mix))
@@ -79,7 +82,9 @@ func _apply() -> void:
     shader_material.set_shader_parameter("contrast", contrast)
     shader_material.set_shader_parameter("brightness", brightness)
     shader_material.set_shader_parameter("saturation", saturation)
-    shader_material.set_shader_parameter("detail_enabled", detail_enabled)
+    shader_material.set_shader_parameter("layer_count", layer_count)
     shader_material.set_shader_parameter("detail_strength", detail_strength)
+    shader_material.set_shader_parameter("accent_strength", accent_strength)
+    shader_material.set_shader_parameter("paper_strength", paper_strength)
     shader_material.set_shader_parameter("show_source_image", show_source_image)
     _apply_palette()

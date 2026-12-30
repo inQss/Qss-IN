@@ -1,9 +1,9 @@
 extends CanvasLayer
 const CourtMinimap = preload("res://scripts/court_minimap.gd")
 const TEXT := Color(0.88, 0.92, 0.91)
-const MUTED := Color(0.57, 0.72, 0.72)
+const MUTED := Color(0.76, 0.76, 0.80)
 const GOLD := Color(0.93, 0.70, 0.38)
-const TEAL := Color(0.44, 0.91, 0.77)
+const TEAL := Color(0.40, 0.83, 0.45)
 var root: Control
 var objective: Label
 var zone_label: Label
@@ -12,19 +12,19 @@ var clock: Label
 var status: Label
 var prompt: Label
 var notice: Label
-var stamina: ProgressBar
+var stamina: TextureProgressBar
 var stamina_label: Label
 var health_label: Label
-var health_bar: ProgressBar
+var health_bar: TextureProgressBar
 var magic_label: Label
-var magic_bar: ProgressBar
+var magic_bar: TextureProgressBar
 var level_label: Label
 var level_panel: Panel
 var level_title: Label
 var level_items: Array[Label] = []
 var magic_hint: Label
 var boss_panel: Panel
-var boss_bar: ProgressBar
+var boss_bar: TextureProgressBar
 var boss_name: Label
 var map: Control
 var hud_visible: bool = true
@@ -64,7 +64,7 @@ func _ready() -> void:
     _label(controls, "WASD · Q step · E glide · C roll", Vector2(12, 8), 13, TEXT)
     _label(controls, "Shift sprint · V quiet · Space jump · T heal", Vector2(12, 27), 12, MUTED)
     _label(controls, "LMB cut · RMB guard · X lock", Vector2(12, 46), 12, MUTED)
-    _label(controls, "F1 3D · F2 grid · F3 layer · H HUD", Vector2(12, 65), 11, MUTED)
+    _label(controls, "F1 3D · F2 grid · F3 layers · H HUD", Vector2(12, 65), 11, MUTED)
     _label(controls, "F interact · Z stance · K save · L load · R reset", Vector2(12,84),11,MUTED)
     _label(controls, "G / LT · pulse (requires Silver Thread)", Vector2(12,103),11,MUTED)
 
@@ -93,15 +93,7 @@ func _ready() -> void:
     boss_panel.offset_left = -210
     boss_panel.offset_right = 210
     boss_name = _label(boss_panel,"THE HOLLOW CONDUCTOR",Vector2(12,7),16,GOLD)
-    boss_bar = ProgressBar.new()
-    boss_panel.add_child(boss_bar)
-    boss_bar.position = Vector2(12,35)
-    boss_bar.size = Vector2(396,12)
-    boss_bar.show_percentage = false
-    boss_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    var boss_fill := StyleBoxFlat.new()
-    boss_fill.bg_color = Color(0.73,0.27,0.26)
-    boss_bar.add_theme_stylebox_override("fill",boss_fill)
+    boss_bar = _resource_bar(boss_panel, Vector2(12,35), Color(0.73,0.27,0.26),396)
     boss_panel.hide()
     prompt = _center_label(-139, 20, TEXT)
     notice = _center_label(-180, 16, GOLD)
@@ -172,19 +164,22 @@ func refresh(player, court, seconds: float, finished: bool, best: float, message
         ui_elapsed = 0.0
         map.queue_redraw()
 
-func _resource_bar(parent: Control, where: Vector2, color: Color) -> ProgressBar:
-    var bar := ProgressBar.new()
+func _resource_bar(parent: Control, where: Vector2, color: Color, width: float = 294.0) -> TextureProgressBar:
+    # Explicit pixel dimensions: default ProgressBar inherits a font-height
+    # minimum even when the percentage is hidden.
+    var image := Image.create_empty(1,1,false,Image.FORMAT_RGBA8)
+    image.fill(Color.WHITE)
+    var tex := ImageTexture.create_from_image(image)
+    var bar := TextureProgressBar.new()
+    bar.texture_under = tex
+    bar.texture_progress = tex
+    bar.tint_under = Color(0.20,0.18,0.23)
+    bar.tint_progress = color
+    bar.nine_patch_stretch = true
+    bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
     parent.add_child(bar)
     bar.position = where
-    bar.size = Vector2(294,10)
-    bar.show_percentage = false
-    bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-    var bg := StyleBoxFlat.new()
-    bg.bg_color = Color(0.13,0.19,0.22)
-    var fill := StyleBoxFlat.new()
-    fill.bg_color = color
-    bar.add_theme_stylebox_override("background",bg)
-    bar.add_theme_stylebox_override("fill",fill)
+    bar.size = Vector2(width,10)
     return bar
 
 func _time(seconds: float) -> String:
@@ -208,8 +203,8 @@ func _panel(offset: Vector2, dimensions: Vector2, right: bool = false, bottom: b
     panel.offset_bottom = offset.y + dimensions.y
     panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
     var style := StyleBoxFlat.new()
-    style.bg_color = Color(0.025, 0.04, 0.055, 0.88)
-    style.border_color = Color(0.29, 0.44, 0.45, 0.72)
+    style.bg_color = Color(0.033, 0.027, 0.042, 0.78)
+    style.border_color = Color(0.65, 0.52, 0.39, 0.55)
     style.set_border_width_all(1)
     style.set_corner_radius_all(4)
     panel.add_theme_stylebox_override("panel", style)

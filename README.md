@@ -1,4 +1,4 @@
-# Qss:in — The Silent Forum | v0.11 vertical slice (prototype)
+# Qss:in — The Silent Forum | v0.12 Demo RC (playtest build)
 
 Original 3D action game in colored ASCII. A duelist's graceful, ballet-inspired movement meets deliberate, demanding combat in an interconnected world.
 
@@ -6,22 +6,27 @@ Godot 4.8 Standard · GL Compatibility · no external assets, plug-ins or record
 
 ## Play
 
-Import project.godot in Godot 4.8 and run F5. The world and articulated character are generated at runtime. Start in Stillwater Court. Collect three resonances, open its eastern shortcut, then explore the northern Silent Forum. Take the optional Silver Thread in the western gallery, activate the sanctuary checkpoint, defeat the two Vigils and the Hollow Conductor, open the gallery shortcut, return to the start. The run timer stops only after the combined route is completed. You may explore the northern region before completing the first gate.
+Import project.godot in Godot 4.8 and run F5. The world and articulated character are generated at runtime. Start in Stillwater Court. The new two-grid ASCII renderer is enabled by default; compare it with F3. Collect three resonances, open its eastern shortcut, then explore the northern Silent Forum. Take the optional Silver Thread in the western gallery (unlocks the alternative stance and Resonant Pulse), activate the sanctuary checkpoint, defeat the two Vigils and the Hollow Conductor, open the gallery shortcut, return to the start. The run timer stops only after the combined route is completed. You may explore the northern region before completing the first gate.
 
 | Action | Keyboard / mouse | Controller (standard mapping) |
 | --- | --- | --- |
 | Move / camera | WASD / mouse | Left / right stick |
 | Sprint / jump | Shift / Space | L shoulder / A (Cross) |
+| Quiet movement | Hold V | Partial left-stick deflection |
 | Quickstep / backstep | Q + direction / no direction | B (Circle) |
 | Roll / pirouette glide | C / E | Left stick press / R shoulder |
 | Cut / guard-parry | Left / right mouse | X (Square) / right stick press |
 | Lock-on | X | D-pad up |
 | Mend / interact | T / F | D-pad left / Y (Triangle) |
 | Switch stance (relic) | Z | D-pad right |
+| Resonant Pulse (relic, 20 magic) | G | LT / L2 |
+| Level attributes at active sanctuary | F, move keys, F confirm, Q leave | Y, left stick, Y confirm, B leave |
 | Save / restore checkpoint | K / L | auto-save / D-pad down |
 | Reset run | R | Start |
-| ASCII / raw 3D; grid preset; HUD | F1; F2; H | — |
+| ASCII / raw 3D; grid preset; single/dual; HUD | F1; F2; F3; H | — |
 | Release mouse | Esc | — |
+
+The sanctuary replenishes health, stamina, magic and mends, and lets you spend Marks on four attributes. Resonances and unique defeated enemies award Marks; repeated wardens after death do not award extra Marks. The new run resets attributes, while an old checkpoint can be restored (missing attributes default to zero). The v0.12 record is separate from v0.11 because combat and movement rules changed.
 
 The checkpoint restores progress at the sanctuary or start, not mid-combat. A resumed run is excluded from session/persistent records. Interactions auto-save; R starts a fresh run without deleting the saved checkpoint. Physical gamepad and browser input still need verification.
 
@@ -31,13 +36,14 @@ The checkpoint restores progress at the sanctuary or start, not mid-combat. A re
 - v0.8 Visual Identity: edge-aware ASCII, architectural details, original synthetic action sounds.
 - v0.9 First Encounter: Vigils, two-phase Hollow Conductor, attacks, telegraphs, recovery and lock-on.
 - v0.10 Interconnected World: high spine, branching lower galleries, relic stance, boss-unlocked shortcut and timed return.
+- v0.12 Demo RC: dual-size color ASCII, world-space stone, bright garden/water accents, camera and locking, hidden balance, sound/sight/resonance perception, leveling, HP/magic HUD and optional original magic pulse.
 - v0.11 Vertical Slice: checkpoint persistence, best time, HUD boss bar, death pause, HUD redraw throttling, non-threaded Web preset, integrated tests.
 
 ## Tests
 
 ```sh
 godot --headless --editor --import --quit
-for t in court combat encounter world save; do
+for t in court combat encounter world save renderer systems; do
   godot --headless --fixed-fps 60 --script "res://tests/${t}_smoke.gd" || exit 1
 done
 ```
@@ -56,4 +62,4 @@ python3 -m http.server 8000 --directory build/web
 
 Open localhost:8000. Export was attempted, but the development environment did not contain web_nothreads release/debug templates. No working web build is claimed or published. Verify browser pointer lock, gamepad, audio, storage and frame rate on the target Mac before public distribution.
 
-See docs/v0.7.md through docs/v0.11.md and docs/renderer.md.
+See docs/v0.12.md for this playtest, design references, verification and remaining limitations.

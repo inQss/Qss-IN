@@ -25,10 +25,10 @@ const RELIC := Vector3(-14,1,-37)
 const NORTH_GATE := Vector3(14,1,-25.5)
 const FORUM := Vector3(0,0.78,-46)
 var gate_tween: Tween
-var floor_mat: StandardMaterial3D
-var stone: StandardMaterial3D
-var stone_light: StandardMaterial3D
-var dark: StandardMaterial3D
+var floor_mat: Material
+var stone: Material
+var stone_light: Material
+var dark: Material
 var brass: StandardMaterial3D
 var teal: StandardMaterial3D
 var rune: StandardMaterial3D
@@ -39,10 +39,10 @@ var struck: StandardMaterial3D
 var elapsed: float = 0.0
 
 func _ready() -> void:
-    floor_mat = _mat(Color(0.24, 0.29, 0.31))
-    stone = _mat(Color(0.24, 0.31, 0.38))
-    stone_light = _mat(Color(0.40, 0.47, 0.49))
-    dark = _mat(Color(0.12, 0.18, 0.22))
+    floor_mat = _stone_mat(Color(0.24, 0.36, 0.36), Color(0.34, 0.27, 0.34), 0.62, 0.16)
+    stone = _stone_mat(Color(0.30, 0.43, 0.44), Color(0.41, 0.33, 0.40), 1.05, 0.22)
+    stone_light = _stone_mat(Color(0.48, 0.59, 0.55), Color(0.57, 0.46, 0.43), 0.85, 0.13)
+    dark = _stone_mat(Color(0.10, 0.22, 0.24), Color(0.21, 0.15, 0.26), 0.9, 0.10)
     brass = _mat(Color(0.68, 0.49, 0.25), 0.2)
     teal = _mat(Color(0.28, 0.59, 0.56))
     rune = _mat(Color(0.42, 0.91, 0.81), 0.0, 0.85)
@@ -52,6 +52,8 @@ func _ready() -> void:
     struck = _mat(Color(0.35, 0.9, 0.76), 0.0, 0.6)
     _build_court()
     _build_north()
+    _add_stillwater()
+    _add_gardens()
     for i in range(SIGIL_POSITIONS.size()):
         _sigil(SIGIL_POSITIONS[i], i)
     _target(Vector3(-4.3, 0, 0))
@@ -228,8 +230,8 @@ func _lantern(base: Vector3) -> void:
     add_child(light)
     light.position = base + Vector3(0, 1.8, 0)
     light.light_color = Color(1.0, 0.60, 0.30)
-    light.light_energy = 1.5
-    light.omni_range = 5.8
+    light.light_energy = 2.0
+    light.omni_range = 6.4
     light.shadow_enabled = false
 
 func _sigil(base: Vector3, index: int) -> void:
@@ -282,8 +284,8 @@ func interaction_at(where: Vector3) -> String:
     for i in range(sigils.size()):
         if not collected[i] and where.distance_to(sigils[i].global_position) < 2.25:
             return "F / Y  ·  Attune resonance " + str(i + 1)
-    if where.distance_to(SANCTUARY) < 2.2 and not checkpoint_active:
-        return "F / Y  ·  Activate sanctuary"
+    if where.distance_to(SANCTUARY) < 2.2:
+        return "F / Y  ·  Develop attributes" if checkpoint_active else "F / Y  ·  Activate sanctuary"
     if absf(where.x - 14.25) < 2.8 and absf(where.z - 12) < 2.8 and not gate_open:
         return "F / Y  ·  Open shortcut" if sigil_count() == 3 else "Shortcut requires 3 resonances"
     return ""
@@ -346,6 +348,56 @@ func reset_progress() -> void:
         gate_tween.kill()
     gate.position.y = 1.45
     gate.collision_layer = 1
+
+func _add_stillwater() -> void:
+    var water := ShaderMaterial.new()
+    water.shader = preload("res://shaders/stillwater.gdshader")
+    for side in [-1.0, 1.0]:
+        for z in [15.7, -4.4]:
+            var x: float = side * 11.7
+            _visual_box(self, Vector3(x, 0.021, z), Vector3(2.4, 0.035, 3.4), water)
+            for edge in [-1.0, 1.0]:
+                _visual_box(self, Vector3(x + edge * 1.24, 0.034, z), Vector3(0.08, 0.06, 3.55), brass)
+                _visual_box(self, Vector3(x, 0.034, z + edge * 1.74), Vector3(2.56, 0.06, 0.08), brass)
+
+func _add_gardens() -> void:
+    # Decorative clusters use six shared MultiMeshes, not hundreds of nodes.
+    # No collision or changes to the movement route.
+    var rng := RandomNumberGenerator.new()
+    rng.seed = 4127
+    var colors := [Color(0.29,0.64,0.48), Color(0.44,0.79,0.52), Color(0.75,0.65,0.28),
+        Color(0.38,0.53,0.69), Color(0.66,0.45,0.68), Color(0.94,0.63,0.32)]
+    for i in range(colors.size()):
+        var mesh := BoxMesh.new()
+        mesh.size = Vector3(0.065,0.34,0.055)
+        var material := _mat(colors[i])
+        mesh.material = material
+        var multi := MultiMesh.new()
+        multi.transform_format = MultiMesh.TRANSFORM_3D
+        multi.mesh = mesh
+        multi.instance_count = 64
+        for j in range(multi.instance_count):
+            var side := -1.0 if j % 2 == 0 else 1.0
+            var patch := j % 4
+            var north := i >= 3
+            var x := side*(16.4 + rng.randf_range(-0.4,0.4))
+            var z := (-33.0 - patch*7.0 if north else 16.0 - patch*9.0) + rng.randf_range(-0.9,0.9)
+            var h := rng.randf_range(0.55,1.35)
+            var basis := Basis.from_euler(Vector3(rng.randf_range(-0.3,0.3),rng.randf_range(0,TAU),rng.randf_range(-0.32,0.32))).scaled(Vector3(1.0,h,1.0))
+            multi.set_instance_transform(j, Transform3D(basis,Vector3(x,0.17*h,z)))
+        var garden := MultiMeshInstance3D.new()
+        garden.name = "GardenAccent"
+        garden.multimesh = multi
+        add_child(garden)
+
+func _stone_mat(court_color: Color, forum_color: Color, block_scale: float, weathering: float) -> ShaderMaterial:
+    var mat := ShaderMaterial.new()
+    mat.shader = preload("res://shaders/court_stone.gdshader")
+    mat.set_shader_parameter("court_color", court_color)
+    mat.set_shader_parameter("forum_color", forum_color)
+    mat.set_shader_parameter("block_scale", block_scale)
+    mat.set_shader_parameter("weathering", weathering)
+    return mat
 
 func _mat(color: Color, metallic: float = 0.0, emission: float = 0.0) -> StandardMaterial3D:
     var mat := StandardMaterial3D.new()

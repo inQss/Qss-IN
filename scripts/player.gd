@@ -7,6 +7,8 @@ signal damaged(amount: float)
 signal evaded
 signal died
 signal parried
+signal noise_emitted(cue: String)
+signal magic_cast(origin: Vector3)
 
 enum MovementState { NORMAL, QUICKSTEP, GLIDE, BACKSTEP, ROLL }
 @export_category("Movement")
@@ -32,11 +34,14 @@ enum MovementState { NORMAL, QUICKSTEP, GLIDE, BACKSTEP, ROLL }
 @export var gamepad_camera_speed: float = 2.6
 @export var min_camera_pitch: float = -0.85
 @export var max_camera_pitch: float = 0.35
+@export var camera_distance: float = 4.9
+@export var combat_camera_distance: float = 5.6
 @export_category("Stamina")
 @export var max_stamina: float = 100.0
 @export var stamina_regen: float = 30.0
 
 @onready var camera_pivot: Node3D = $CameraPivot
+@onready var camera_arm: SpringArm3D = $CameraPivot/SpringArm3D
 @onready var visual_root: Node3D = $VisualRoot
 @onready var rig: Node3D = $VisualRoot/DancerRig
 
@@ -44,7 +49,19 @@ enum MovementState { NORMAL, QUICKSTEP, GLIDE, BACKSTEP, ROLL }
 @export var max_health: float = 100.0
 @export var roll_speed: float = 10.5
 @export var roll_duration: float = 0.48
+const Balance = preload("res://scripts/balance.gd")
+var balance := Balance.new(36.0, 2.6)
+var noise_radius: float = 0.0
+var noise_origin := Vector3.ZERO
+var noise_time: float = 0.0
+var step_timer: float = 0.0
 var health: float = 100.0
+var max_magic: float = 60.0
+var magic: float = 60.0
+var magic_cooldown: float = 0.0
+var magic_power: float = 26.0
+var technique_bonus: float = 0.0
+var menu_open: bool = false
 var heal_charges: int = 3
 var heal_timer: float = 0.0
 var stagger_timer: float = 0.0
@@ -61,7 +78,7 @@ var relic_owned: bool = false
 var weapon_mode: int = 0
 var lock_target: Node3D
 var yaw: float = 0.0
-var pitch: float = -0.32
+var pitch: float = -0.27
 var facing_yaw: float = 0.0
 var movement_state: MovementState = MovementState.NORMAL
 var action_timer: float = 0.0
@@ -107,14 +124,23 @@ func _unhandled_input(event: InputEvent) -> void:
         reset_requested.emit()
 
 func _rotate_camera(dx: float, dy: float) -> void:
+    if is_instance_valid(lock_target):
+        return
     yaw = wrapf(yaw - dx, -PI, PI)
     pitch = clampf(pitch - dy, min_camera_pitch, max_camera_pitch)
     rotation.y = yaw
     camera_pivot.rotation.x = pitch
 
 func _physics_process(delta: float) -> void:
-    if dead:
+    if dead or menu_open:
         return
+    magic_cooldown = maxf(0.0, magic_cooldown - delta)
+    if Input.is_action_just_pressed("cast_magic"):
+        cast_magic()
+    balance.tick(delta)
+    noise_time = maxf(0.0, noise_time - delta)
+    if noise_time <= 0.0:
+        noise_radius = 0.0
     stagger_timer = maxf(0.0, stagger_timer - delta)
     parry_timer = maxf(0.0, parry_timer - delta)
     combo_window = maxf(0.0, combo_window - delta)
@@ -133,6 +159,12 @@ func _physics_process(delta: float) -> void:
             var offset := lock_target.global_position - global_position
             yaw = lerp_angle(yaw, atan2(-offset.x, -offset.z), 1.0 - exp(-10.0 * delta))
             rotation.y = yaw
+            var planar_distance := maxf(Vector2(offset.x,offset.z).length(),1.0)
+            var aim_pitch := clampf(-0.25 + atan2(offset.y,planar_distance)*0.36,-0.65,0.12)
+            pitch = lerpf(pitch,aim_pitch,1.0-exp(-6.0*delta))
+            camera_pivot.rotation.x = pitch
+    var desired_distance := combat_camera_distance if is_instance_valid(lock_target) else camera_distance
+    camera_arm.spring_length = lerpf(camera_arm.spring_length,desired_distance,1.0-exp(-5.0*delta))
     if heal_timer > 0.0:
         heal_timer = maxf(0.0, heal_timer - delta)
         if heal_timer <= 0.0:
@@ -183,12 +215,13 @@ func _physics_process(delta: float) -> void:
     if movement_state == MovementState.NORMAL:
         if grounded and Input.is_action_just_pressed("jump"):
             velocity.y = jump_velocity
+            _emit_noise(3.0, "step")
         _normal_move(direction, input_vector.length(), grounded, delta)
         if Input.is_action_just_pressed("attack") and not suppress_capture_attack:
             attack_buffer = 0.24
         if attack_buffer > 0.0 and grounded and attack_timer <= 0.0 and recovery_timer <= 0.0 and heal_timer <= 0.0 and stagger_timer <= 0.0 and not guarding and _spend(10.0 if weapon_mode == 1 else 14.0):
             combo = (combo + 1) % 3 if combo_window > 0.0 else 0
-            strike_damage = ([19.0, 23.0, 29.0][combo] if weapon_mode == 1 else [24.0, 29.0, 36.0][combo]) + float(flow) * (4.0 if weapon_mode == 1 else 2.0)
+            strike_damage = ([19.0, 23.0, 29.0][combo] if weapon_mode == 1 else [24.0, 29.0, 36.0][combo]) + float(flow) * (4.0 if weapon_mode == 1 else 2.0) + technique_bonus
             attack_buffer = 0.0
             attack_timer = ATTACK_DURATION
             attack_hit = false
@@ -199,6 +232,9 @@ func _physics_process(delta: float) -> void:
     var active_state := movement_state
     var progress := 1.0 - action_timer / maxf(action_duration, 0.001)
     move_and_slide()
+    if not grounded and is_on_floor():
+        _emit_noise(5.5, "landing")
+    _update_footsteps(delta)
     if active_state != MovementState.NORMAL and action_timer <= 0.0:
         recovery_timer = 0.21 if active_state == MovementState.ROLL else (glide_recovery if active_state == MovementState.GLIDE else quickstep_recovery)
         velocity.x *= momentum_retention
@@ -213,6 +249,7 @@ func _physics_process(delta: float) -> void:
         if not attack_hit and attack_timer <= ATTACK_DURATION * 0.60:
             attack_hit = true
             combo_window = 0.7
+            _emit_noise(6.5, "swing")
             strike.emit(global_position, _forward())
 
 func _queue(state: MovementState) -> void:
@@ -231,7 +268,9 @@ func _spend(cost: float) -> bool:
 
 func _normal_move(direction: Vector3, strength: float, grounded: bool, delta: float) -> void:
     var speed := walk_speed
-    if grounded and not direction.is_zero_approx() and Input.is_action_pressed("sprint") and _spend(9.0 * delta):
+    if Input.is_action_pressed("quiet_walk"):
+        speed *= 0.37
+    elif grounded and not direction.is_zero_approx() and Input.is_action_pressed("sprint") and _spend(9.0 * delta):
         speed = sprint_speed
     if attack_timer > 0.0:
         speed *= 0.72
@@ -250,6 +289,7 @@ func _normal_move(direction: Vector3, strength: float, grounded: bool, delta: fl
 
 func _start_action(state: MovementState, direction: Vector3, speed: float, duration: float) -> void:
     movement_state = state
+    _emit_noise(9.0 if state == MovementState.ROLL else (6.8 if state == MovementState.GLIDE else 4.8), "movement")
     action_timer = duration
     action_duration = duration
     action_speed = speed
@@ -318,6 +358,13 @@ func respawn(where: Vector3) -> void:
     keep_facing_timer = 0.0
     stamina = max_stamina
     health = max_health
+    balance.reset()
+    magic = max_magic
+    magic_cooldown = 0.0
+    menu_open = false
+    noise_radius = 0.0
+    noise_time = 0.0
+    step_timer = 0.0
     heal_charges = 3
     dead = false
     heal_timer = 0.0
@@ -331,6 +378,9 @@ func respawn(where: Vector3) -> void:
     lock_target = null
     regen_delay = 0.0
     yaw = 0.0
+    pitch = -0.27
+    camera_pivot.rotation.x = pitch
+    camera_arm.spring_length = camera_distance
     rotation.y = 0.0
     facing_yaw = 0.0
     visual_root.rotation.y = 0.0
@@ -368,13 +418,55 @@ func receive_hit(amount: float, source: Vector3) -> String:
     health = maxf(0.0, health - amount)
     flow = 0
     heal_timer = 0.0
-    attack_timer = 0.0
-    stagger_timer = maxf(stagger_timer, 0.22)
+    var broken := balance.impact(amount)
+    if broken or stagger_timer > 0.0:
+        attack_timer = 0.0
+        stagger_timer = maxf(stagger_timer, 0.32)
+    _emit_noise(4.5, "impact")
     damaged.emit(amount)
     if health <= 0.0:
         dead = true
         died.emit()
     return "hit"
+
+func _emit_noise(radius: float, cue: String) -> void:
+    # Silver Thread is lighter and quieter; its offensive impact is also lower.
+    var actual := radius * (0.78 if weapon_mode == 1 else 1.0)
+    if noise_time <= 0.0 or actual >= noise_radius:
+        noise_origin = global_position
+        noise_radius = actual
+        noise_time = 0.32
+    noise_emitted.emit(cue)
+
+func _update_footsteps(delta: float) -> void:
+    step_timer = maxf(0.0, step_timer - delta)
+    if not is_on_floor() or movement_state != MovementState.NORMAL:
+        return
+    var speed := Vector2(velocity.x, velocity.z).length()
+    if speed < 0.35 or step_timer > 0.0:
+        return
+    step_timer = clampf(0.62 - speed * 0.045, 0.23, 0.60)
+    if speed < 2.0:
+        _emit_noise(1.7, "quiet_step")
+    elif speed < 5.5:
+        _emit_noise(4.0, "step")
+    else:
+        _emit_noise(7.5, "run_step")
+
+func can_be_heard_at(point: Vector3) -> bool:
+    return noise_time > 0.0 and point.distance_to(noise_origin) <= noise_radius
+
+func cast_magic() -> bool:
+    if not relic_owned or dead or menu_open or magic < 20.0 or magic_cooldown > 0.0 or stagger_timer > 0.0 or movement_state != MovementState.NORMAL or attack_timer > 0.0:
+        return false
+    magic -= 20.0
+    magic_cooldown = 1.4
+    _emit_noise(10.0, "movement")
+    magic_cast.emit(global_position)
+    return true
+
+func strike_impact() -> float:
+    return ([10.0, 13.0, 20.0][combo] if weapon_mode == 1 else [15.0, 19.0, 27.0][combo]) + float(flow)
 
 func _toggle_lock() -> void:
     if is_instance_valid(lock_target):
@@ -384,6 +476,9 @@ func _toggle_lock() -> void:
     for target in get_tree().get_nodes_in_group("lockable"):
         var dist: float = global_position.distance_to(target.global_position)
         if dist < best:
+            var ray := PhysicsRayQueryParameters3D.create(global_position+Vector3.UP*0.25,target.global_position+Vector3.UP*0.25,1)
+            if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+                continue
             best = dist
             lock_target = target
 

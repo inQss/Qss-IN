@@ -10,14 +10,14 @@
 
 [sub_resource type="Environment" id="Environment_court"]
 background_mode = 1
-background_color = Color(0.032, 0.055, 0.08, 1)
+background_color = Color(0.11, 0.20, 0.23, 1)
 ambient_light_source = 2
-ambient_light_color = Color(0.53, 0.65, 0.74, 1)
-ambient_light_energy = 0.75
+ambient_light_color = Color(0.52, 0.73, 0.77, 1)
+ambient_light_energy = 0.85
 ambient_light_sky_contribution = 0.0
 fog_enabled = true
-fog_light_color = Color(0.07, 0.13, 0.16, 1)
-fog_density = 0.012
+fog_light_color = Color(0.16, 0.27, 0.30, 1)
+fog_density = 0.023
 
 [sub_resource type="CapsuleShape3D" id="PlayerCollisionShape"]
 radius = 0.32
@@ -34,14 +34,14 @@ environment = SubResource("Environment_court")
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-46, -35, 0)
-light_color = Color(0.80, 0.91, 1, 1)
-light_energy = 1.15
+light_color = Color(0.72, 0.92, 0.95, 1)
+light_energy = 1.42
 shadow_enabled = true
 
 [node name="FillLight" type="DirectionalLight3D" parent="."]
 rotation_degrees = Vector3(-28, 140, 0)
-light_color = Color(1, 0.64, 0.38, 1)
-light_energy = 0.42
+light_color = Color(1, 0.63, 0.35, 1)
+light_energy = 0.53
 
 [node name="Court" type="Node3D" parent="."]
 script = ExtResource("4_court")
@@ -63,16 +63,16 @@ position = Vector3(0, -0.925, 0)
 script = ExtResource("5_dancer")
 
 [node name="CameraPivot" type="Node3D" parent="Player"]
-position = Vector3(0, 0.75, 0)
+position = Vector3(0, 0.70, 0)
 
 [node name="SpringArm3D" type="SpringArm3D" parent="Player/CameraPivot"]
-spring_length = 5.6
+spring_length = 4.9
 margin = 0.22
 collision_mask = 1
 
 [node name="Camera3D" type="Camera3D" parent="Player/CameraPivot/SpringArm3D"]
 current = true
-fov = 70.0
+fov = 65.0
 near = 0.12
 
 [node name="AsciiEffect" type="CanvasLayer" parent="."]

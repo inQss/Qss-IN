@@ -92,6 +92,18 @@ ascii_quality={
 "deadzone": 0.24,
 "events": [Object(InputEventKey,"physical_keycode":4194333)]
 }
+ascii_detail={
+"deadzone": 0.24,
+"events": [Object(InputEventKey,"physical_keycode":4194334)]
+}
+cast_magic={
+"deadzone": 0.35,
+"events": [Object(InputEventKey,"physical_keycode":71), Object(InputEventJoypadMotion,"device":-1,"axis":4,"axis_value":1.0)]
+}
+quiet_walk={
+"deadzone": 0.24,
+"events": [Object(InputEventKey,"physical_keycode":86)]
+}
 toggle_hud={
 "deadzone": 0.24,
 "events": [Object(InputEventKey,"physical_keycode":72)]

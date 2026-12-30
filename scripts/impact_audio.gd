@@ -9,6 +9,11 @@ func _ready() -> void:
     clips["parry"] = _make(0.20, 1180.0, 650.0, 0.24)
     clips["evade"] = _make(0.16, 300.0, 90.0, 0.48)
     clips["attune"] = _make(0.24, 680.0, 950.0, 0.12)
+    clips["quiet_step"] = _make(0.07, 100.0, 60.0, 0.89)
+    clips["step"] = _make(0.10, 125.0, 65.0, 0.82)
+    clips["run_step"] = _make(0.11, 155.0, 70.0, 0.86)
+    clips["movement"] = _make(0.16, 160.0, 75.0, 0.92)
+    clips["landing"] = _make(0.15, 105.0, 45.0, 0.80)
 func _make(duration: float, start: float, end: float, noise: float) -> AudioStreamWAV:
     var wav := AudioStreamWAV.new()
     wav.format = AudioStreamWAV.FORMAT_16_BITS
@@ -31,6 +36,6 @@ func cue(id: String) -> void:
     var voice := AudioStreamPlayer.new()
     add_child(voice)
     voice.stream = clips[id]
-    voice.volume_db = -12.0
+    voice.volume_db = -24.0 if id == "quiet_step" else (-19.0 if id == "step" else (-15.0 if id == "run_step" else -12.0))
     voice.finished.connect(voice.queue_free)
     voice.play()

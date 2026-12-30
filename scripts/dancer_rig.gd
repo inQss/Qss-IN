@@ -18,10 +18,10 @@ var ivory: StandardMaterial3D
 var gold: StandardMaterial3D
 
 func _ready() -> void:
-    mantle = _material(Color(0.20, 0.49, 0.50), 0.15)
-    cloth = _material(Color(0.18, 0.28, 0.38))
-    metal = _material(Color(0.52, 0.72, 0.76), 0.38)
-    ivory = _material(Color(0.90, 0.84, 0.68))
+    mantle = _material(Color(0.21, 0.63, 0.61), 0.15)
+    cloth = _material(Color(0.14, 0.23, 0.33))
+    metal = _material(Color(0.68, 0.83, 0.83), 0.38)
+    ivory = _material(Color(0.96, 0.92, 0.78))
     gold = _material(Color(0.80, 0.48, 0.22), 0.15)
 
     hips = _pivot(self, "Hips", Vector3(0, 0.93, 0))

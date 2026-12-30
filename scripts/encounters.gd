@@ -48,7 +48,18 @@ func strike(origin: Vector3, direction: Vector3, damage: float) -> bool:
             if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): continue
             best = e
             dist = offset.length()
-    return best.take_hit(damage) if is_instance_valid(best) else false
+    return best.take_hit(damage, player.strike_impact()) if is_instance_valid(best) else false
+func pulse(origin: Vector3, power: float) -> int:
+    var count := 0
+    for e in enemies:
+        if e.health <= 0.0 or not e.enabled or e.global_position.distance_to(origin) > 4.6:
+            continue
+        var ray := PhysicsRayQueryParameters3D.create(origin, e.global_position, 1)
+        if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+            e.take_hit(power, 22.0)
+            count += 1
+    return count
+
 func reset() -> void:
     for e in enemies:
         e.remove_from_group("lockable")

@@ -2,7 +2,11 @@ extends CharacterBody3D
 ## Deterministic encounter AI: tells, committed strike, recovery, stagger.
 signal defeated(enemy)
 signal attack_resolved(result: String)
-enum State { IDLE, CHASE, TELL, STRIKE, RECOVER, STAGGER, DEAD }
+enum State { IDLE, CHASE, TELL, STRIKE, RECOVER, STAGGER, DEAD, INVESTIGATE }
+const Balance = preload("res://scripts/balance.gd")
+var balance := Balance.new(30.0, 2.8)
+var last_known := Vector3.ZERO
+var memory_time: float = 0.0
 var state: State = State.IDLE
 var player: CharacterBody3D
 var boss: bool = false
@@ -32,6 +36,8 @@ func configure(target: CharacterBody3D, is_boss: bool, title: String, where: Vec
     home = where
     max_health = 320.0 if boss else 72.0
     health = max_health
+    balance = Balance.new(75.0 if boss else 30.0, 3.2 if boss else 2.8)
+    last_known = where
 
 func _ready() -> void:
     collision_layer = 4
@@ -95,22 +101,38 @@ func _physics_process(delta: float) -> void:
     var distance := offset.length()
     var direction := offset.normalized()
     timer = maxf(0.0,timer-delta)
+    balance.tick(delta)
+    memory_time = maxf(0.0, memory_time - delta)
+    var sense := perceive()
+    if not sense.is_empty():
+        last_known = player.noise_origin if sense == "sound" else player.global_position
+        memory_time = 3.0
     velocity.x = 0
     velocity.z = 0
     phase_two = boss and health <= max_health*0.5
     match state:
         State.IDLE:
-            if distance < 13.0 and absf(player.global_position.y-global_position.y)<3.0: state = State.CHASE
-        State.CHASE:
-            if distance > 25.0:
+            if sense == "sound":
+                state = State.INVESTIGATE
+            elif not sense.is_empty():
+                state = State.CHASE
+        State.INVESTIGATE, State.CHASE:
+            if distance > 29.0 or memory_time <= 0.0:
                 state = State.IDLE
-            elif distance < (4.0 if boss else 2.3):
+            elif (sense == "sight" or sense == "resonance") and distance < (4.0 if boss else 2.3):
                 _begin_tell(direction)
             else:
-                heading = direction
-                var speed := 3.8 if phase_two else (2.7 if boss else 3.1)
-                velocity.x = direction.x*speed
-                velocity.z = direction.z*speed
+                var trace := last_known - global_position
+                trace.y = 0.0
+                if trace.length() < 0.65:
+                    state = State.INVESTIGATE
+                else:
+                    heading = trace.normalized()
+                    var speed := (3.8 if phase_two else (2.7 if boss else 3.1)) if state == State.CHASE else 2.2
+                    velocity.x = heading.x * speed
+                    velocity.z = heading.z * speed
+                if sense == "sight" or sense == "resonance":
+                    state = State.CHASE
         State.TELL:
             if timer <= 0.0:
                 state = State.STRIKE
@@ -128,13 +150,34 @@ func _physics_process(delta: float) -> void:
                 state = State.RECOVER
                 timer = (0.65 if phase_two else 0.95) if boss else 0.65
         State.RECOVER, State.STAGGER:
-            if timer <= 0.0: state = State.CHASE
+            if timer <= 0.0:
+                state = State.CHASE if memory_time > 0.0 else State.IDLE
     if heading.length_squared()>0.01:
         rotation.y = atan2(-heading.x,-heading.z)
     weapon.rotation.x = lerpf(weapon.rotation.x,-1.6 if state == State.TELL else (1.2 if state == State.STRIKE else -0.15), minf(delta*14.0,1.0))
     visual.position.y = sin(Time.get_ticks_msec()*0.008)*0.035 if state == State.CHASE else 0.0
+    visual.rotation.z = lerpf(visual.rotation.z, 0.18 if state == State.STAGGER else 0.0, minf(delta*14.0,1.0))
     label3d.text = ("%s %d/%d %s" % [enemy_name,health,max_health,"!" if state == State.TELL else ("II" if phase_two else "")])
     move_and_slide()
+
+func perceive() -> String:
+    if not enabled or not is_instance_valid(player) or player.dead:
+        return ""
+    var offset := player.global_position - global_position
+    var height := absf(offset.y)
+    offset.y = 0.0
+    var distance := offset.length()
+    # The Conductor senses resonance independently of sight and noise.
+    if boss and distance <= 24.0 and height < 4.0:
+        return "resonance"
+    # Directional sight and wall occlusion; no hidden omniscient tracking.
+    if height < 2.8 and distance <= 12.0 and (distance < 1.2 or heading.dot(offset.normalized()) > 0.43):
+        var ray := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP*0.4, player.global_position + Vector3.UP*0.3, 1)
+        if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
+            return "sight"
+    if player.can_be_heard_at(global_position):
+        return "sound"
+    return ""
 
 func _begin_tell(direction: Vector3) -> void:
     state = State.TELL
@@ -158,10 +201,11 @@ func _resolve_attack() -> void:
     var result: String = player.receive_hit((35.0 if phase_two else 27.0) if boss else 17.0,global_position)
     attack_resolved.emit(result)
     if result == "parry":
+        balance.reset()
         state = State.STAGGER
         timer = 1.2
 
-func take_hit(amount: float) -> bool:
+func take_hit(amount: float, force: float = -1.0) -> bool:
     if state == State.DEAD: return false
     health = maxf(0.0,health-amount)
     if health <= 0.0:
@@ -173,10 +217,16 @@ func take_hit(amount: float) -> bool:
         label3d.hide()
         visual.rotation.z = PI*0.5
         defeated.emit(self)
-    elif not boss or state == State.RECOVER or state == State.STAGGER:
-        state = State.STAGGER
-        timer = 0.27 if boss else 0.4
-        warning.hide()
+    else:
+        last_known = player.global_position if is_instance_valid(player) else global_position
+        memory_time = 3.0
+        var broke := balance.impact(force if force >= 0.0 else amount * 0.65)
+        if broke:
+            state = State.STAGGER
+            timer = 0.58 if boss else 0.48
+            warning.hide()
+        elif state == State.IDLE or state == State.INVESTIGATE:
+            state = State.CHASE
     return true
 
 func _mat(color: Color) -> StandardMaterial3D:

@@ -1,7 +1,7 @@
 extends RefCounted
 ## Versioned checkpoint save, not a save-state of active combat.
 const PATH := "user://qssin_v011_checkpoint.json"
-const RECORD := "user://qssin_v011_record.json"
+const RECORD := "user://qssin_v012_record.json"
 const VERSION := 1
 static func write_state(data: Dictionary, path: String = PATH) -> bool:
     var file := FileAccess.open(path,FileAccess.WRITE)

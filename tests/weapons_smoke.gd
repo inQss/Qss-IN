@@ -37,6 +37,8 @@ func _run() -> void:
     check(p.attack_move==Weapons.Move.LIGHT_1 and p.attack_timer>0.0 and c.hits==before,"windup does not hit")
     await frames(22)
     check(c.hits==before+1,"twinblade swept cutting edges hit training target exactly once")
+    check(p.cadence==1 and p.confirmed_attack,"real twinblade hit activates cadence")
+    check(scene.feedback.particles.any(func(particle): return particle.node.visible),"real swept strike emits pooled world feedback")
     var held_error: float = rig.grip_error
     await frames(10)
     await tap("attack")
@@ -52,6 +54,7 @@ func _run() -> void:
     await tap("attack")
     await frames(55)
     check(c.hits==before+1,"scythe contacts once using curved blade")
+    check(not scene.resonance.marks.is_empty(),"real scythe hit applies per-target resonance")
     check(held_error<0.035 and rig.grip_error<0.035,"both hands stay aligned to grip")
     await frames(30)
     await tap("heavy_attack")

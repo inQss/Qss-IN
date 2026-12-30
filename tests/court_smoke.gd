@@ -158,6 +158,6 @@ func _run() -> void:
     _check(effect.show_source_image and effect.shader_material.get_shader_parameter("show_source_image"), "Source image toggle updates shader")
     event.action = "ascii_quality"
     effect._unhandled_input(event)
-    _check(effect.cell_width == 14 and effect.cell_height == 20, "ASCII scale cycle updates grid")
+    _check(effect.cell_width == 10 and effect.cell_height == 16, "ASCII scale cycle updates grid")
     print("COURT SMOKE: ", checks - failures, "/", checks, " passed")
     quit(1 if failures else 0)

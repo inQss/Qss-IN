@@ -10,6 +10,8 @@ var message: String = ""
 var best_time: float = 0.0
 var audio: Node
 var encounters: Node
+var resonance = preload("res://scripts/combat_resonance.gd").new()
+var feedback: Node3D
 var court_route_complete: bool = false
 const RunSave = preload("res://scripts/run_save.gd")
 var resumed: bool = false
@@ -31,6 +33,12 @@ func _ready() -> void:
         best_time = maxf(0.0,float(record.get("best",0.0)))
     encounters = preload("res://scripts/encounters.gd").new()
     add_child(encounters)
+    feedback = preload("res://scripts/combat_feedback.gd").new()
+    add_child(feedback)
+    player.movement_fx.connect(feedback.movement)
+    encounters.contact_feedback.connect(feedback.contact)
+    court.contact_feedback.connect(feedback.contact)
+    player.weapon_changed.connect(func(_weapon): _announce(player.weapon_name(),1.1))
     encounters.enemy_defeated.connect(func(title):
         if not rewarded_enemies.has(title):
             rewarded_enemies.append(title)
@@ -56,6 +64,11 @@ func _ready() -> void:
     player.reset_requested.connect(reset_run)
 
 func _process(delta: float) -> void:
+    resonance.tick(delta)
+    if not player.dead and not level_menu:
+        var motion: Vector3 = player.real_motion
+        motion.y = 0.0
+        feedback.wind(player.global_position,motion.normalized(),motion.length(),delta,player.movement_state == player.MovementState.ROLL)
     if level_menu:
         if Input.is_action_just_pressed("move_left") or Input.is_action_just_pressed("move_forward"):
             stat_selection = posmod(stat_selection - 1, stats.size())
@@ -86,6 +99,8 @@ func _process(delta: float) -> void:
     message_time = maxf(message_time - delta, 0.0)
     if player.global_position.y < -7.0 or player.dead:
         if not court.boss_defeated: encounters.reset()
+        resonance.clear()
+        feedback.clear()
         player.respawn(court.SANCTUARY if court.checkpoint_active else court.START)
         _announce("Returned to checkpoint")
     if court.gate_open and player.global_position.distance_to(court.START) < 2.2:
@@ -95,19 +110,18 @@ func _process(delta: float) -> void:
         if not resumed and (best_time <= 0.0 or run_time < best_time):
             best_time = run_time
             if save_enabled: RunSave.write_state({"version":1,"best":best_time},RunSave.RECORD)
-        _announce("Court completed · R / Start to run again", 8.0)
+        _announce("Court completed · %.2fs · Best %.2fs · R / Start" % [run_time,best_time],8.0)
     hud.refresh(player, court, run_time, finished, best_time, message if message_time > 0.0 else "")
 
 func _on_strike(_origin: Vector3, _direction: Vector3) -> void:
     audio.cue("cut")
 
 func _on_weapon_sweep(previous: PackedVector3Array,current: PackedVector3Array) -> void:
-    var contacts: int = encounters.sweep(previous,current,player.global_position,player.strike_damage,player.strike_impact(),player.struck_ids)
-    var training_hits: int = court.register_sweep(previous,current,player.global_position,player.struck_ids)
+    var contacts: int = encounters.sweep(previous,current,player.global_position,player.strike_damage,player.strike_impact(),player.struck_ids,resonance,player.weapon_mode,player.attack_move,player.attack_charge)
+    var training_hits: int = court.register_sweep(previous,current,player.global_position,player.struck_ids,resonance,player.weapon_mode,player.attack_move,player.attack_charge)
     if contacts>0 or training_hits>0:
+        player.confirm_weapon_contact()
         audio.cue("hit")
-    if training_hits>0:
-        _announce("Training hit · "+str(court.hits),1.4)
 
 func _on_interact() -> void:
     if level_menu:
@@ -206,6 +220,8 @@ func _on_magic(origin: Vector3) -> void:
     _announce("Resonant pulse · %d hit" % hits,1.3)
 
 func reset_run() -> void:
+    resonance.clear()
+    feedback.clear()
     _toggle_level_menu(false)
     stats = [0,0,0,0]
     marks = 0

@@ -22,6 +22,7 @@ var visual: Node3D
 var weapon: Node3D
 var warning: MeshInstance3D
 var label3d: Label3D
+var recoil := 0.0
 var armor: StandardMaterial3D
 var warning_mat: StandardMaterial3D
 var phase_two: bool = false
@@ -91,6 +92,7 @@ func _ready() -> void:
     label3d.pixel_size = 0.006
     label3d.position.y = height*0.75
     add_child(label3d)
+    label3d.hide()
 
 func _physics_process(delta: float) -> void:
     if state == State.DEAD or not enabled or not is_instance_valid(player): return
@@ -157,7 +159,8 @@ func _physics_process(delta: float) -> void:
     weapon.rotation.x = lerpf(weapon.rotation.x,-1.6 if state == State.TELL else (1.2 if state == State.STRIKE else -0.15), minf(delta*14.0,1.0))
     visual.position.y = sin(Time.get_ticks_msec()*0.008)*0.035 if state == State.CHASE else 0.0
     visual.rotation.z = lerpf(visual.rotation.z, 0.18 if state == State.STAGGER else 0.0, minf(delta*14.0,1.0))
-    label3d.text = ("%s %d/%d %s" % [enemy_name,health,max_health,"!" if state == State.TELL else ("II" if phase_two else "")])
+    recoil = move_toward(recoil,0.0,delta*4.5)
+    visual.rotation.x = -sin(recoil*PI*0.5)*0.18
     move_and_slide()
 
 func perceive() -> String:
@@ -208,6 +211,7 @@ func _resolve_attack() -> void:
 func take_hit(amount: float, force: float = -1.0) -> bool:
     if state == State.DEAD: return false
     health = maxf(0.0,health-amount)
+    recoil = 1.0
     if health <= 0.0:
         state = State.DEAD
         remove_from_group("lockable")

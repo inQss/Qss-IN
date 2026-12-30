@@ -1,4 +1,5 @@
 extends Node3D
+signal contact_feedback(at: Vector3, effect: String, damage: float, stacks: int)
 ## First original interconnected practice map, built from inexpensive primitive meshes.
 const Contact = preload("res://scripts/weapon_contact.gd")
 const START := Vector3(0, 0.96, 17)
@@ -310,7 +311,7 @@ func interact(where: Vector3) -> String:
         return "Shortcut opened"
     return ""
 
-func register_sweep(previous: PackedVector3Array,current: PackedVector3Array,origin: Vector3,hit_ids: Dictionary) -> int:
+func register_sweep(previous: PackedVector3Array,current: PackedVector3Array,origin: Vector3,hit_ids: Dictionary, resonance = null, weapon: int = 0, move: int = 0, charge: float = 0.0) -> int:
     var count := 0
     for i in range(targets.size()):
         var target := targets[i]
@@ -320,9 +321,12 @@ func register_sweep(previous: PackedVector3Array,current: PackedVector3Array,ori
         var center := target.global_position+Vector3(0,0.95,0)
         if origin.distance_to(center)>4.4:
             continue
-        if not Contact.touches(previous,current,center,0.36,1.15) or not Contact.clear_path(get_world_3d(),origin,center):
+        var at := Contact.contact_point(previous,current,center,0.36,1.15)
+        if not at.is_finite() or not Contact.clear_path(get_world_3d(),origin,center):
             continue
         hit_ids[key] = true
+        var result: Dictionary = resonance.apply(key,weapon,move,20.0,10.0,charge) if resonance != null else {"damage":20.0,"effect":"twin","stacks":0}
+        contact_feedback.emit(at,result.effect,result.damage,result.stacks)
         hits += 1
         count += 1
         var head := target_heads[i]

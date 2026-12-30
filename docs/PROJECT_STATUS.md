@@ -1,2 +1,13 @@
 # Qss:in — Project status
-v0.15 Twin & Crescent is a combat/motion iteration based on the owner-verified v0.14 Penta Detail. The five-layer renderer and world layout remain unchanged. Two original two-handed weapons (twinblade, scythe) are available from the start, each with a three-light chain, heavy, sprint attack, roll counter and aerial attack. Procedural poses, swept cutting edge contact and two-hand grip IK replace the old thin training blade and cone attack; roll and jump remain, E pirouette and Q quickstep/backstep combat abilities are removed. Q returns from the attribute menu. Responsive pose changes and three interruptible idle gestures after 15 seconds. The Silver Thread still unlocks magic. See docs/v0.15.md. Full visual animation quality on Mac, gamepad, performance, enemy balance and Web testing remain open.
+
+v0.16 Windborne builds on the owner-tested v0.15 Twin & Crescent. The
+five-layer ASCII renderer remains the visual foundation but starts in the
+finer grid, with improved hue-preserving shadow pigment and thin silhouettes.
+The permanent HUD has only three meters. Locomotion now uses world-space
+foot planning, leg IK, acceleration/turn-responsive body animation,
+independent cloth springs, collision-aware variable-speed roll, and buffered
+jumps. Both original weapon sets gain chargable heavies, real-contact
+feedback, different combat bonuses and smoother pose transitions. Map,
+camera controls, checkpoint schema, leveling and progression stay intact.
+See docs/v0.16.md for tuning and testing. Mac gameplay feel, visual quality,
+physical controller input, GPU frame rate and Web testing remain open.

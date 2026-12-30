@@ -53,10 +53,13 @@ static func profile(weapon: int, move: int) -> Array:
 static func idle_angles(weapon: int) -> Vector3:
     return Vector3(1.12,0.59,0.12) if weapon == Weapon.TWINBLADE else Vector3(0.82,1.03,-0.24)
 
-static func angles(weapon: int, move: int, progress: float) -> Vector3:
+static func windup_angles(weapon: int,move: int) -> Vector3:
+    return (TWIN_PATHS if weapon==Weapon.TWINBLADE else SCYTHE_PATHS)[move][0]
+
+static func angles(weapon: int, move: int, progress: float, charge: float = 0.0) -> Vector3:
     var data := profile(weapon,move)
     var path: Array = (TWIN_PATHS if weapon==Weapon.TWINBLADE else SCYTHE_PATHS)[move]
-    var rest := idle_angles(weapon)
+    var rest := idle_angles(weapon).lerp(path[0],charge if move==Move.HEAVY else 0.0)
     var start: float = data[1]
     var end: float = data[2]
     var follow := minf(end+0.12,0.91)
@@ -67,7 +70,31 @@ static func angles(weapon: int, move: int, progress: float) -> Vector3:
         return path[0].lerp(path[1],smoothstep(start,end,p))
     if p < follow:
         return path[1].lerp(path[2],smoothstep(end,follow,p))
-    return path[2].lerp(rest,smoothstep(follow,1.0,p))
+    return path[2].lerp(idle_angles(weapon),smoothstep(follow,1.0,p))
+
+# Whole-body choreography is independent from the shaft path: opposing hip
+# twist, anticipatory load, forward transfer, and a recoverable follow-through.
+static func body_pose(weapon: int,move: int,p: float) -> Dictionary:
+    var data := profile(weapon,move)
+    var start: float = data[1]
+    var end: float = data[2]
+    var wind := smoothstep(0.0,start,p)*(1.0-smoothstep(start,end,p))
+    var drive := smoothstep(start-0.07,(start+end)*0.5,p)*(1.0-smoothstep(end,1.0,p))
+    var release := smoothstep(start,end,p)*(1.0-smoothstep(end,1.0,p))
+    var force := 1.12 if weapon==Weapon.SCYTHE else 0.88
+    if move==Move.HEAVY or move==Move.LIGHT_3:
+        force *= 1.32
+    var side := 1.0 if move in [Move.LIGHT_1,Move.LIGHT_3,Move.RUNNING,Move.JUMPING] else -1.0
+    var shaft := angles(weapon,move,p)
+    var twist := side*(wind*0.53-release*0.58)*force
+    var lean := wind*0.10-drive*0.35*force-release*0.12
+    var crouch := (wind*0.06+drive*0.13)*force
+    if move==Move.JUMPING:
+        lean -= drive*0.24
+    var bank := side*(-wind*0.17+release*0.19)*force
+    var grip := Vector3(sin(shaft.x)*0.11,0.20+0.14*sin(shaft.y),-0.26-drive*0.09)
+    var shift := Vector3(side*(wind*0.065-release*0.075),0,wind*0.055-drive*0.11)
+    return {"twist":twist,"lean":lean,"crouch":crouch,"bank":bank,"grip":grip,"shift":shift,"energy":maxf(wind,drive)*force}
 
 # Each pair is a physical cutting segment, not a cone or shaft.
 static func edges(weapon: int) -> PackedVector3Array:

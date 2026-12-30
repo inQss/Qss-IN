@@ -1,34 +1,20 @@
 extends CanvasLayer
-const CourtMinimap = preload("res://scripts/court_minimap.gd")
 const TEXT := Color(0.88, 0.92, 0.91)
 const MUTED := Color(0.76, 0.76, 0.80)
 const GOLD := Color(0.93, 0.70, 0.38)
 const TEAL := Color(0.40, 0.83, 0.45)
 var root: Control
-var objective: Label
-var zone_label: Label
-var render_label: Label
-var clock: Label
-var status: Label
+var resources: Control
 var prompt: Label
 var notice: Label
 var stamina: TextureProgressBar
-var stamina_label: Label
-var health_label: Label
 var health_bar: TextureProgressBar
-var magic_label: Label
 var magic_bar: TextureProgressBar
-var level_label: Label
+var magic_label: Label
 var level_panel: Panel
 var level_title: Label
 var level_items: Array[Label] = []
-var magic_hint: Label
-var boss_panel: Panel
-var boss_bar: TextureProgressBar
-var boss_name: Label
-var map: Control
 var hud_visible: bool = true
-var ui_elapsed: float = 0.0
 
 func _ready() -> void:
     layer = 5
@@ -37,36 +23,18 @@ func _ready() -> void:
     root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-    var heading := _panel(Vector2(24, 22), Vector2(367, 116))
-    _label(heading, "Qss:in", Vector2(14, 7), 27, TEXT)
-    zone_label = _label(heading, "STILLWATER COURT", Vector2(15, 43), 15, GOLD)
-    objective = _label(heading, "", Vector2(15, 72), 15, MUTED)
-    var right := _panel(Vector2(-226, 22), Vector2(202, 282), true)
-    clock = _label(right, "00:00.00", Vector2(12, 8), 22, TEXT)
-    map = CourtMinimap.new()
-    right.add_child(map)
-    map.position = Vector2(11, 42)
-    map.size = Vector2(180, 214)
-    _label(right, "◇ Resonance   ● Start", Vector2(12, 258), 12, MUTED)
-
-    var bottom := _panel(Vector2(24, -182), Vector2(322, 158), false, true)
-    status = _label(bottom, "STILL", Vector2(14, 5), 14, TEAL)
-    level_label = _label(bottom, "LV 1", Vector2(138,5), 14, GOLD)
-    health_label = _label(bottom, "", Vector2(14, 29), 13, TEXT)
-    health_bar = _resource_bar(bottom, Vector2(14,48), Color(0.82,0.30,0.31))
-    stamina_label = _label(bottom, "", Vector2(14, 62), 13, TEXT)
-    stamina = _resource_bar(bottom, Vector2(14,81), TEAL)
-    magic_label = _label(bottom,"",Vector2(14,95),13,TEXT)
-    magic_bar = _resource_bar(bottom,Vector2(14,114),Color(0.36,0.63,0.97))
-    magic_hint = _label(bottom,"",Vector2(14,130),12,MUTED)
-
-    var controls := _panel(Vector2(-322, -153), Vector2(298, 129), true, true)
-    _label(controls, "WASD · C roll · Space jump", Vector2(12, 8), 13, TEXT)
-    _label(controls, "Shift sprint · V quiet · T heal", Vector2(12, 27), 12, MUTED)
-    _label(controls, "LMB light · J heavy · RMB guard · X lock", Vector2(12, 46), 12, MUTED)
-    _label(controls, "F1 3D · F2 grid · F3 layers · H HUD", Vector2(12, 65), 11, MUTED)
-    _label(controls, "F interact · Z weapon · K save · L load · R reset", Vector2(12,84),11,MUTED)
-    _label(controls, "G / LT · pulse (requires Silver Thread)", Vector2(12,103),11,MUTED)
+    resources = Control.new()
+    resources.name = "Resources"
+    root.add_child(resources)
+    resources.position = Vector2(26,24)
+    resources.size = Vector2(272,66)
+    resources.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    _meter_label("HP",0,Color(1.0,0.70,0.71))
+    health_bar = _resource_bar(resources,Vector2(45,4),Color(0.82,0.30,0.31),224)
+    _meter_label("ST",20,Color(0.71,0.95,0.72))
+    stamina = _resource_bar(resources,Vector2(45,24),TEAL,224)
+    magic_label = _meter_label("MP",40,Color(0.64,0.82,1.0))
+    magic_bar = _resource_bar(resources,Vector2(45,44),Color(0.36,0.63,0.97),224)
 
     level_panel = _panel(Vector2(-235,-158), Vector2(470,316))
     level_panel.anchor_left = 0.5
@@ -85,18 +53,15 @@ func _ready() -> void:
     _label(level_panel,"Q / B / Esc · Return",Vector2(18,276),14,MUTED)
     level_panel.hide()
 
-    render_label = _label(root, "", Vector2(27, 143), 12, MUTED)
+    prompt = _center_label(-78, 20, TEXT)
+    notice = _center_label(-115, 16, GOLD)
 
-    boss_panel = _panel(Vector2(-210,22),Vector2(420,60))
-    boss_panel.anchor_left = 0.5
-    boss_panel.anchor_right = 0.5
-    boss_panel.offset_left = -210
-    boss_panel.offset_right = 210
-    boss_name = _label(boss_panel,"THE HOLLOW CONDUCTOR",Vector2(12,7),16,GOLD)
-    boss_bar = _resource_bar(boss_panel, Vector2(12,35), Color(0.73,0.27,0.26),396)
-    boss_panel.hide()
-    prompt = _center_label(-139, 20, TEXT)
-    notice = _center_label(-180, 16, GOLD)
+func _meter_label(value: String, y: float, color: Color) -> Label:
+    var label := _label(resources,value,Vector2(0,y),13,color)
+    label.add_theme_color_override("font_shadow_color",Color(0,0,0,0.95))
+    label.add_theme_constant_override("shadow_offset_x",1)
+    label.add_theme_constant_override("shadow_offset_y",2)
+    return label
 
 func _unhandled_input(event: InputEvent) -> void:
     if event.is_action_pressed("toggle_hud") and not event.is_echo():
@@ -104,36 +69,16 @@ func _unhandled_input(event: InputEvent) -> void:
         hud_visible = not hud_visible
         root.visible = hud_visible
 
-func refresh(player, court, seconds: float, finished: bool, best: float, message: String) -> void:
-    ui_elapsed += get_process_delta_time()
-    var count: int = court.sigil_count()
-    if finished:
-        objective.text = "COURT COMPLETE  ·  Best " + _time(best)
-    elif court.boss_defeated and not court.north_gate_open:
-        objective.text = "Raise the northern shortcut"
-    elif court.boss_defeated and court.gate_open:
-        objective.text = "Return to the arrival marker"
-    elif court.gate_open:
-        objective.text = "Explore the northern forum"
-    elif count == 3:
-        objective.text = "3 / 3  ·  Open the eastern shortcut"
-    else:
-        objective.text = "Attune resonances  " + str(count) + " / 3"
-    zone_label.text = "SILENT FORUM" if player.global_position.z < -32.0 else "STILLWATER COURT"
-    render_label.text = court.get_parent().get_node("AsciiEffect").mode_name()
-    clock.text = _time(seconds)
-    status.text = player.motion_name()
+func refresh(player, court, _seconds: float, _finished: bool, _best: float, message: String) -> void:
     var game = court.get_parent()
-    health_label.text = "HP %d / %d    ·    Mends %d" % [player.health,player.max_health,player.heal_charges]
     health_bar.max_value = player.max_health
     health_bar.value = player.health
-    level_label.text = "LV %d · Marks %d" % [game.level(),game.marks]
-    magic_bar.visible = player.relic_owned
-    magic_label.visible = player.relic_owned
+    stamina.max_value = player.max_stamina
+    stamina.value = player.stamina
     magic_bar.max_value = player.max_magic
-    magic_bar.value = player.magic
-    magic_label.text = "RESONANCE %d / %d" % [player.magic,player.max_magic]
-    magic_hint.text = "%s  ·  Flow %d" % [player.weapon_name(),player.flow]
+    magic_bar.value = player.magic if player.relic_owned else 0.0
+    magic_label.modulate.a = 1.0 if player.relic_owned else 0.57
+    magic_bar.modulate.a = 1.0 if player.relic_owned else 0.57
     if game.level_menu and not root.visible:
         root.show()
         hud_visible = true
@@ -143,26 +88,10 @@ func refresh(player, court, seconds: float, finished: bool, best: float, message
         for i in range(4):
             level_items[i].text = "%s %s  %d/5   %s" % ["›" if i == game.stat_selection else " ",game.STAT_NAMES[i],game.stats[i],game.STAT_EFFECTS[i]]
             level_items[i].add_theme_color_override("font_color",GOLD if i == game.stat_selection else TEXT)
-    stamina.max_value = player.max_stamina
-    stamina.value = player.stamina
-    stamina_label.text = "STAMINA %d / %d" % [round(player.stamina),player.max_stamina]
     prompt.text = "" if game.level_menu else court.interaction_at(player.global_position)
     notice.text = message
-    var encounter = court.get_parent().encounters
-    var boss = encounter.boss if is_instance_valid(encounter) else null
-    boss_panel.visible = is_instance_valid(boss) and boss.enabled and boss.health > 0.0 and player.global_position.distance_to(boss.global_position)<22.0
-    if boss_panel.visible:
-        boss_name.text = "THE HOLLOW CONDUCTOR  ·  PHASE " + ("II" if boss.phase_two else "I")
-        boss_bar.max_value = boss.max_health
-        boss_bar.value = boss.health
-    map.north_open = court.north_gate_open
-    map.player_position = player.global_position
-    map.player_heading = player.facing_yaw
-    map.collected = court.collected
-    map.gate_open = court.gate_open
-    if ui_elapsed >= 0.10:
-        ui_elapsed = 0.0
-        map.queue_redraw()
+    prompt.visible = not prompt.text.is_empty()
+    notice.visible = not notice.text.is_empty()
 
 func _resource_bar(parent: Control, where: Vector2, color: Color, width: float = 294.0) -> TextureProgressBar:
     # Explicit pixel dimensions: default ProgressBar inherits a font-height
@@ -173,7 +102,7 @@ func _resource_bar(parent: Control, where: Vector2, color: Color, width: float =
     var bar := TextureProgressBar.new()
     bar.texture_under = tex
     bar.texture_progress = tex
-    bar.tint_under = Color(0.20,0.18,0.23)
+    bar.tint_under = Color(0.035,0.029,0.048,0.92)
     bar.tint_progress = color
     bar.nine_patch_stretch = true
     bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -181,12 +110,6 @@ func _resource_bar(parent: Control, where: Vector2, color: Color, width: float =
     bar.position = where
     bar.size = Vector2(width,10)
     return bar
-
-func _time(seconds: float) -> String:
-    var minutes := int(seconds / 60.0)
-    var sec := int(seconds) % 60
-    var centis := int(seconds * 100.0) % 100
-    return "%02d:%02d.%02d" % [minutes, sec, centis]
 
 func _panel(offset: Vector2, dimensions: Vector2, right: bool = false, bottom: bool = false) -> Panel:
     var panel := Panel.new()

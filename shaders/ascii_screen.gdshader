@@ -5,7 +5,7 @@ render_mode unshaded;
 // no compute, HDR buffer, depth texture or Forward+ requirement.
 uniform sampler2D screen_texture : hint_screen_texture, filter_nearest, repeat_disable;
 uniform sampler2D glyph_atlas : filter_nearest, repeat_disable;
-uniform vec2 cell_size = vec2(10.0, 16.0);
+uniform vec2 cell_size = vec2(8.0, 12.0);
 uniform bool colorize = true;
 uniform int layer_count : hint_range(1, 5) = 5;
 uniform float detail_strength : hint_range(0.0, 1.0) = 0.82;
@@ -13,8 +13,9 @@ uniform float accent_strength : hint_range(0.0, 1.0) = 0.72;
 // Layer 4 preserves local material texture; layer 5 restores fine color edges.
 uniform float texture_strength : hint_range(0.0, 1.0) = 0.86;
 uniform float micro_contour_strength : hint_range(0.0, 1.0) = 0.90;
-uniform float flat_noise_reduction : hint_range(0.0, 1.0) = 0.44;
+uniform float flat_noise_reduction : hint_range(0.0, 1.0) = 0.62;
 uniform float paper_strength : hint_range(0.0, 1.0) = 0.43;
+uniform float clarity_strength : hint_range(0.0, 1.0) = 0.70;
 uniform float vignette = 0.10;
 uniform bool show_source_image = false;
 uniform float contrast = 1.13;
@@ -45,6 +46,11 @@ vec3 pigment(vec3 src) {
     vec3 chroma = src - vec3(y);
     // Keep source hues (rather than tint every material mint).
     return colorize ? clamp(vec3(y) + chroma*saturation, vec3(0.0), vec3(1.0)) : vec3(y);
+}
+vec3 paper_color(vec3 src, vec3 tint) {
+    vec3 hue = pigment(src);
+    // Raise shadow pigment, not black level, so crevices remain dark.
+    return tint+mix(pow(hue,vec3(1.10)),pow(hue,vec3(0.84)),clarity_strength)*paper_strength;
 }
 vec3 ink_color(vec3 src) {
     vec3 hue = pigment(src);
@@ -93,7 +99,7 @@ void fragment() {
         vec3 paper_tint = colorize ? background_color : vec3(luma(background_color));
         // A colored underpainting gives separate masses readable local values.
         // Cell-center color keeps that underpainting consistent with the text grid.
-        vec3 paper = paper_tint + pow(pigment(source),vec3(1.10))*paper_strength;
+        vec3 paper = paper_color(source,paper_tint);
         vec3 result = mix(paper,ink_color(source),structure*(0.78+0.22*level)*(1.0-flatness*0.16));
 
         if (layer_count >= 2) {
@@ -149,7 +155,7 @@ void fragment() {
             result = mix(result,paper,calm*flat_noise_reduction*texture_strength);
 
             // Restore some local pigment in the paper between coarse strokes.
-            vec3 tpaper = paper_tint + pow(pigment(t),vec3(1.10))*paper_strength;
+            vec3 tpaper = paper_color(t,paper_tint);
             result = mix(result,tpaper,activity*texture_strength*0.46*(1.0-structure*0.82));
             float signed_detail = luma(t)-luma(source);
             float tex_id = 9.0;
@@ -169,7 +175,7 @@ void fragment() {
             // Fine chromatic silhouette recovery. A thin object, seam or
             // armor edge can cross the large cell; sample the smaller grid
             // and adapt both its tiny ASCII strokes and local paper color.
-            vec2 egrid = max(grid*0.38,vec2(4.0,5.0));
+            vec2 egrid = max(grid*0.38,vec2(3.0,4.0));
             vec2 ecoord = pixel/egrid+vec2(0.39,0.76);
             vec2 ec = (floor(ecoord)+0.5-vec2(0.39,0.76))*egrid*SCREEN_PIXEL_SIZE;
             vec2 es = max(egrid*0.40,vec2(1.0))*SCREEN_PIXEL_SIZE;
@@ -180,14 +186,14 @@ void fragment() {
             float gy = length(ey);
             float gradient = max(gx,gy);
             float mismatch = length(e-source);
-            float edge_mask = smoothstep(0.050,0.29,gradient+0.30*mismatch);
+            float edge_mask = smoothstep(mix(0.050,0.030,clarity_strength),0.29,gradient+0.38*mismatch);
             // A real local edge is required; avoids speckles in the sky.
             edge_mask *= smoothstep(0.021,0.12,gradient);
             float restoration = edge_mask*micro_contour_strength;
-            vec3 epaper = paper_tint+pow(pigment(e),vec3(1.10))*paper_strength;
+            vec3 epaper = paper_color(e,paper_tint);
             // Correct color bleed on strong edges even under coarse glyphs.
             vec3 edge_base = mix(epaper,ink_color(e),structure*0.58);
-            float repair = restoration*smoothstep(0.06,0.28,mismatch)*0.74;
+            float repair = restoration*smoothstep(0.045,0.24,mismatch)*mix(0.74,0.95,clarity_strength);
             result = mix(result,edge_base,repair);
 
             float edge_id = gx>gy*1.4 ? 16.0 : (gy>gx*1.4 ? 4.0 : (luma(ex)*luma(ey)>0.0 ? 17.0 : 18.0));
@@ -196,7 +202,7 @@ void fragment() {
             vec3 edge_ink = ink_color(e);
             if (luma(e)<y-0.09) { edge_ink = paper_tint+pigment(e)*0.26; }
             // Let the thin stroke win only at a measured edge.
-            result = mix(result,edge_ink,emask*restoration*0.96);
+            result = mix(result,edge_ink,emask*restoration*mix(0.96,1.0,clarity_strength));
         }
         float shade = 1.0 - vignette*smoothstep(0.30,0.74,length(SCREEN_UV-vec2(0.5)));
         COLOR = vec4(clamp(result*shade,vec3(0.0),vec3(1.0)),1.0);

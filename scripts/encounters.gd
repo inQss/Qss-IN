@@ -1,4 +1,5 @@
 extends Node3D
+signal contact_feedback(at: Vector3, effect: String, damage: float, stacks: int)
 signal victory
 signal enemy_defeated(title: String)
 const Contact = preload("res://scripts/weapon_contact.gd")
@@ -36,7 +37,7 @@ func _defeated(enemy: Node3D) -> void:
         if remaining == 0:
             boss.enabled = true
             boss.add_to_group("lockable")
-func sweep(previous: PackedVector3Array,current: PackedVector3Array,origin: Vector3,damage: float,impact: float,hit_ids: Dictionary) -> int:
+func sweep(previous: PackedVector3Array,current: PackedVector3Array,origin: Vector3,damage: float,impact: float,hit_ids: Dictionary, resonance = null, weapon: int = 0, move: int = 0, charge: float = 0.0) -> int:
     var count := 0
     for enemy in enemies:
         if enemy.health<=0.0 or not enemy.enabled or hit_ids.has(enemy.get_instance_id()):
@@ -45,9 +46,12 @@ func sweep(previous: PackedVector3Array,current: PackedVector3Array,origin: Vect
             continue
         var radius := 0.65 if enemy.boss else 0.40
         var height := 3.2 if enemy.boss else 2.0
-        if Contact.touches(previous,current,enemy.global_position,radius,height) and Contact.clear_path(get_world_3d(),origin,enemy.global_position):
+        var at := Contact.contact_point(previous,current,enemy.global_position,radius,height)
+        if at.is_finite() and Contact.clear_path(get_world_3d(),origin,enemy.global_position):
             hit_ids[enemy.get_instance_id()] = true
-            enemy.take_hit(damage,impact)
+            var result: Dictionary = resonance.apply(enemy.get_instance_id(),weapon,move,damage,impact,charge) if resonance != null else {"damage":damage,"impact":impact,"effect":"twin","stacks":0}
+            enemy.take_hit(result.damage,result.impact)
+            contact_feedback.emit(at,result.effect,result.damage,result.stacks)
             count += 1
     return count
 

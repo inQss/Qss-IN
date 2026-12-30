@@ -1,0 +1,108 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/player.gd" id="1_player"]
+[ext_resource type="Script" path="res://scripts/ashglass_ascii.gd" id="2_ascii"]
+[ext_resource type="Shader" path="res://shaders/ascii_screen.gdshader" id="3_shader"]
+[ext_resource type="Script" path="res://scripts/ashglass_world.gd" id="4_court"]
+[ext_resource type="Script" path="res://scripts/dancer_rig.gd" id="5_dancer"]
+[ext_resource type="Script" path="res://scripts/ashglass_run.gd" id="6_run"]
+[ext_resource type="Script" path="res://scripts/court_hud.gd" id="7_hud"]
+
+[sub_resource type="ProceduralSkyMaterial" id="SkyMaterial_court"]
+sky_top_color = Color(0.105, 0.14, 0.26, 1)
+sky_horizon_color = Color(0.39, 0.29, 0.44, 1)
+sky_curve = 0.23
+ground_bottom_color = Color(0.08, 0.085, 0.15, 1)
+ground_horizon_color = Color(0.31, 0.25, 0.40, 1)
+ground_curve = 0.28
+sun_angle_max = 18.0
+sun_curve = 0.15
+
+[sub_resource type="Sky" id="Sky_court"]
+sky_material = SubResource("SkyMaterial_court")
+
+[sub_resource type="Environment" id="Environment_court"]
+background_mode = 2
+sky = SubResource("Sky_court")
+ambient_light_source = 2
+ambient_light_color = Color(0.56, 0.63, 0.86, 1)
+ambient_light_energy = 0.56
+ambient_light_sky_contribution = 0.0
+fog_enabled = true
+fog_light_color = Color(0.27, 0.23, 0.39, 1)
+fog_density = 0.009
+fog_sky_affect = 0.0
+
+[sub_resource type="CapsuleShape3D" id="PlayerCollisionShape"]
+radius = 0.32
+height = 1.85
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_ascii"]
+shader = ExtResource("3_shader")
+
+[node name="AshglassLab" type="Node3D"]
+script = ExtResource("6_run")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_court")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-34, -42, 0)
+light_color = Color(0.80, 0.82, 1, 1)
+light_energy = 0.98
+shadow_enabled = true
+
+[node name="FillLight" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-28, 140, 0)
+light_color = Color(0.86, 0.52, 0.73, 1)
+light_energy = 0.56
+
+[node name="World" type="Node3D" parent="."]
+script = ExtResource("4_court")
+
+[node name="Player" type="CharacterBody3D" parent="."]
+position = Vector3(0, 0.96, 25)
+collision_layer = 2
+collision_mask = 5
+floor_snap_length = 0.35
+script = ExtResource("1_player")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
+shape = SubResource("PlayerCollisionShape")
+
+[node name="VisualRoot" type="Node3D" parent="Player"]
+position = Vector3(0, -0.925, 0)
+
+[node name="DancerRig" type="Node3D" parent="Player/VisualRoot"]
+script = ExtResource("5_dancer")
+
+[node name="CameraPivot" type="Node3D" parent="Player"]
+position = Vector3(0, 0.70, 0)
+
+[node name="SpringArm3D" type="SpringArm3D" parent="Player/CameraPivot"]
+spring_length = 4.9
+margin = 0.22
+collision_mask = 1
+
+[node name="Camera3D" type="Camera3D" parent="Player/CameraPivot/SpringArm3D"]
+current = true
+fov = 65.0
+near = 0.12
+
+[node name="AsciiEffect" type="CanvasLayer" parent="."]
+script = ExtResource("2_ascii")
+
+[node name="BackBufferCopy" type="BackBufferCopy" parent="AsciiEffect"]
+copy_mode = 2
+
+[node name="ColorRect" type="ColorRect" parent="AsciiEffect"]
+material = SubResource("ShaderMaterial_ascii")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="HUD" type="CanvasLayer" parent="."]
+script = ExtResource("7_hud")

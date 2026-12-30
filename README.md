@@ -30,6 +30,15 @@ The sanctuary replenishes health, stamina, magic and mends, and lets you spend M
 
 The checkpoint restores progress at the sanctuary or start, not mid-combat. A resumed run is excluded from session/persistent records. Interactions auto-save; R starts a fresh run without deleting the saved checkpoint. Physical gamepad and browser input still need verification.
 
+## Separate world design laboratory — Ashglass v0.17
+
+Open `scenes/ashglass_lab.tscn` in Godot and run **F6** to test a separate
+three-level world with ravens, original stained glass, two interconnected
+routes, two physical shortcuts and the reversible Ash Veil curse. **F5
+still runs the accepted v0.16 demo.** The lab does not use or change the
+campaign checkpoint save. See [the designer atlas and test guide](docs/world/ASHGLASS_LAB.md)
+and [the creative research notes (Polish)](docs/world/DIRECTION.md).
+
 ## Combat practice
 Light attack three times inside the combo window, use J for a slower heavy,
 or press light attack while sprinting, shortly after a roll, or in the air.
